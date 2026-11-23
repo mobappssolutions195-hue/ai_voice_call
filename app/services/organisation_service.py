@@ -8,6 +8,8 @@ from app.schemas.organisation import (
     OrganisationOnboardRequest,
 )
 from app.core.exceptions import ResourceNotFoundException
+from app.services.audit_service import OrganisationAuditService
+from app.core.config import settings
 
 
 class OrganisationService:
@@ -21,7 +23,15 @@ class OrganisationService:
             "ai_minutes_quota": org_in.ai_minutes_quota
         }
 
-        from app.core.config import settings
+
+        default_cs = {
+            "greeting_text": "Thank you for calling. How may I assist you today?",
+            "recording_enabled": True,
+            "transfer_number": "+18005550199",
+            "max_call_duration_seconds": 900,
+            "silence_timeout_seconds": 10,
+            "language_default": "en"
+        }
 
         org = Organisation(
             id=str(uuid.uuid4()),
@@ -38,11 +48,26 @@ class OrganisationService:
             limits=limits_data,
             max_concurrent_calls=limits_data.get("max_concurrent_calls", org_in.max_concurrent_calls),
             ai_minutes_quota=limits_data.get("ai_minutes_quota", org_in.ai_minutes_quota),
-            ai_minutes_used=0
+            ai_minutes_used=0,
+            enabled_channels=getattr(org_in, "enabled_channels", None) or ["voice", "chat", "whatsapp", "campaigns"],
+            monthly_chat_messages_limit=getattr(org_in, "monthly_chat_messages_limit", 10000) or 10000,
+            monthly_whatsapp_limit=getattr(org_in, "monthly_whatsapp_limit", 5000) or 5000,
+            monthly_campaign_messages_limit=getattr(org_in, "monthly_campaign_messages_limit", 5000) or 5000,
+            usage_overage_policy=getattr(org_in, "usage_overage_policy", "block") or "block",
+            chat_messages_used=0,
+            whatsapp_messages_used=0,
+            campaign_messages_used=0,
+            call_settings=getattr(org_in, "call_settings", None) or default_cs,
+            holidays=getattr(org_in, "holidays", None) or [],
+            billing_status=getattr(org_in, "billing_status", "good_standing") or "good_standing"
         )
         db.add(org)
         db.commit()
         db.refresh(org)
+        OrganisationAuditService.log_action(
+            db, org.id, "organisation_created",
+            new_value={"name": org.name, "slug": org.slug, "channels": org.enabled_channels}
+        )
         return org
 
     @staticmethod
@@ -57,8 +82,33 @@ class OrganisationService:
         from app.models.knowledge_base import KBCategory
         from app.core.security import get_password_hash
         from fastapi import HTTPException, status
+        import re
 
         clean_slug = req.slug.lower().strip()
+        if not re.match(r"^[a-z0-9-]+$", clean_slug):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Company slug must contain only lowercase letters, digits, and hyphens."
+            )
+
+        if req.logo_url and str(req.logo_url).strip():
+            clean_logo = str(req.logo_url).strip()
+            if not (clean_logo.startswith("http://") or clean_logo.startswith("https://")):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Logo URL must be a valid http or https URL or empty."
+                )
+
+        channels = req.enabled_channels or ["voice", "chat", "whatsapp", "campaigns"]
+        if "voice" in channels and req.phone_numbers is not None:
+            phones = [p for p in req.phone_numbers if p and str(p).strip()]
+            if not phones:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="At least one phone number is required when Voice service is enabled."
+                )
+        if not req.phone_numbers:
+            req.phone_numbers = ["+18005550199"]
         existing_slug = db.query(Organisation).filter(Organisation.slug == clean_slug).first()
         if existing_slug:
             raise HTTPException(
@@ -92,6 +142,15 @@ class OrganisationService:
                 "daily_messaging_limit": req.daily_messaging_limit
             }
 
+            default_cs = {
+                "greeting_text": req.greeting_text or f"Welcome to {req.name}. How can we assist you today?",
+                "recording_enabled": True,
+                "transfer_number": (req.phone_numbers[0] if req.phone_numbers else "+18005550199"),
+                "max_call_duration_seconds": 900,
+                "silence_timeout_seconds": 10,
+                "language_default": (req.languages[0] if req.languages else "en")
+            }
+
             org_id = str(uuid.uuid4())
             org = Organisation(
                 id=org_id,
@@ -108,7 +167,18 @@ class OrganisationService:
                 limits=limits_data,
                 max_concurrent_calls=req.max_concurrent_calls,
                 ai_minutes_quota=req.ai_minutes_quota,
-                ai_minutes_used=0
+                ai_minutes_used=0,
+                enabled_channels=req.enabled_channels or ["voice", "chat", "whatsapp", "campaigns"],
+                monthly_chat_messages_limit=req.monthly_chat_messages_limit or 10000,
+                monthly_whatsapp_limit=req.monthly_whatsapp_limit or 5000,
+                monthly_campaign_messages_limit=req.monthly_campaign_messages_limit or 5000,
+                usage_overage_policy=req.usage_overage_policy or "block",
+                chat_messages_used=0,
+                whatsapp_messages_used=0,
+                campaign_messages_used=0,
+                call_settings=req.call_settings or default_cs,
+                holidays=req.holidays or [],
+                billing_status="good_standing"
             )
             db.add(org)
             db.flush()
@@ -179,6 +249,11 @@ class OrganisationService:
             db.refresh(org)
             db.refresh(admin_user)
 
+            OrganisationAuditService.log_action(
+                db, org.id, "organisation_created",
+                new_value={"name": org.name, "slug": org.slug, "channels": org.enabled_channels}
+            )
+
             return {
                 "organisation": org,
                 "admin_user": {
@@ -226,10 +301,16 @@ class OrganisationService:
         org = OrganisationService.get_organisation_by_id(db, org_id)
         if not org:
             return None
+        old_status = org.status
         org.status = status_str
         org.is_active = (status_str == OrganisationStatus.ACTIVE.value)
         db.commit()
         db.refresh(org)
+        OrganisationAuditService.log_action(
+            db, org.id, "status_changed",
+            old_value={"status": old_status, "is_active": (old_status == OrganisationStatus.ACTIVE.value)},
+            new_value={"status": org.status, "is_active": org.is_active}
+        )
         return org
 
     @staticmethod

@@ -28,8 +28,10 @@ from app.models.campaign import (
     ChannelType,
     ContactStatus,
 )
-from app.models.audit import AuditLog
-from app.models.billing import BillingRecord, PaymentStatus
+from app.models.audit import AuditLog, OrganisationAuditLog
+from app.models.billing import BillingRecord, PaymentStatus, BillingStatus
+from app.models.usage import UsageEvent
+from app.models.alert import OrganisationAlert
 
 __all__ = [
     "Base",
@@ -67,6 +69,10 @@ __all__ = [
     "ChannelType",
     "ContactStatus",
     "AuditLog",
+    "OrganisationAuditLog",
     "BillingRecord",
     "PaymentStatus",
+    "BillingStatus",
+    "UsageEvent",
+    "OrganisationAlert",
 ]

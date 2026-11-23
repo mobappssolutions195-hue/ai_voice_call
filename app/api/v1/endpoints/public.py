@@ -16,6 +16,14 @@ class OrgBrandingResponse(BaseModel):
     name: str
     logo_url: Optional[str] = None
     primary_color: Optional[str] = None
+    demo_mode: bool = False
+
+
+@router.get("/config")
+def get_public_config():
+    """Returns public runtime configuration."""
+    from app.core.config import settings
+    return {"demo_mode": settings.DEMO_MODE}
 
 
 @router.get(
@@ -35,10 +43,12 @@ def get_org_branding(slug: str, db: Session = Depends(get_db)):
     if not org.is_active or org.status == OrganisationStatus.SUSPENDED.value:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organisation not found")
 
+    from app.core.config import settings
     branding = org.branding or {}
     return OrgBrandingResponse(
         name=org.name,
         logo_url=branding.get("logo_url"),
         primary_color=branding.get("primary_color") or branding.get("primaryColor"),
+        demo_mode=settings.DEMO_MODE,
     )
 

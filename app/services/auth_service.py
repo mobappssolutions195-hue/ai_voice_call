@@ -37,7 +37,7 @@ class AuthService:
         return user
 
     @staticmethod
-    def invite_user(db: Session, invite_in: InviteUserRequest, organisation_id: str) -> User:
+    def invite_user(db: Session, invite_in: InviteUserRequest, organisation_id: Optional[str] = None) -> User:
         existing = db.query(User).filter(User.email == invite_in.email.lower().strip()).first()
         if existing:
             raise AuthenticationFailedException("User with this email already exists")

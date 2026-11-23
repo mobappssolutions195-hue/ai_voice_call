@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Company Details | Platform Owner Console</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0f1d;
+            --bg-card: #111827;
+            --bg-surface: #1f2937;
+            --border-color: #374151;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --primary: #7c3aed;
+            --primary-hover: #6d28d9;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --info: #3b82f6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg-primary); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
+
+        .navbar {
+            background: rgba(17, 24, 39, 0.95);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 14px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .nav-brand { display: flex; align-items: center; gap: 12px; }
+        .nav-badge { background: linear-gradient(135deg, #7c3aed, #4f46e5); color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+        .back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); text-decoration: none; font-size: 13px; font-weight: 500; transition: color 0.15s; }
+        .back-link:hover { color: #fff; }
+
+        .container { max-width: 1280px; margin: 0 auto; width: 100%; padding: 28px 24px; display: flex; flex-direction: column; gap: 24px; }
+
+        /* Section a: Header */
+        .org-header-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        .org-identity { display: flex; align-items: center; gap: 18px; }
+        .org-logo-frame {
+            width: 64px;
+            height: 64px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 26px;
+            font-weight: 800;
+            color: #fff;
+            border: 2px solid rgba(255,255,255,0.1);
+            background: #1f2937;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .org-logo-img { width: 100%; height: 100%; object-fit: cover; }
+        .org-title { font-size: 22px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .org-slug { font-size: 13px; color: var(--text-muted); font-family: monospace; background: #0a0f1d; padding: 2px 8px; border-radius: 6px; border: 1px solid #374151; }
+        .meta-line { display: flex; gap: 16px; align-items: center; font-size: 13px; color: var(--text-muted); margin-top: 6px; flex-wrap: wrap; }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .badge-active { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge-suspended { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .badge-good { background: rgba(59, 130, 246, 0.15); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.3); }
+        .badge-plan { background: rgba(124, 58, 237, 0.15); color: #c084fc; border: 1px solid rgba(124, 58, 237, 0.3); }
+
+        .header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+        }
+        .btn-primary { background: linear-gradient(135deg, #7c3aed, #6d28d9); color: #fff; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(124, 58, 237, 0.4); }
+        .btn-outline { background: #1f2937; color: #f9fafb; border: 1px solid var(--border-color); }
+        .btn-outline:hover { background: #374151; }
+        .btn-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .btn-danger:hover { background: #ef4444; color: #fff; }
+        .btn-success { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .btn-success:hover { background: #10b981; color: #fff; }
+
+        /* Section b: KPI Cards */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+        .kpi-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+        .kpi-title { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+        .kpi-val { font-size: 28px; font-weight: 800; color: #fff; line-height: 1.1; }
+        .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+        /* Section c: Services & Usage */
+        .section-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 16px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .section-title { font-size: 17px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
+
+        .service-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+        .service-card { background: #1a2234; border: 1px solid var(--border-color); border-radius: 12px; padding: 18px; position: relative; }
+        .service-card.off { opacity: 0.65; background: #121826; }
+        .service-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .service-name { font-weight: 700; font-size: 15px; color: #fff; }
+        .service-badge-on { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; font-weight: 800; font-size: 11px; padding: 2px 8px; border-radius: 4px; }
+        .service-badge-off { background: rgba(107, 114, 128, 0.2); color: #9ca3af; border: 1px solid #4b5563; font-weight: 800; font-size: 11px; padding: 2px 8px; border-radius: 4px; }
+        .progress-bar { height: 8px; background: #374151; border-radius: 4px; overflow: hidden; margin: 10px 0; }
+        .progress-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+        .progress-fill.green { background: #10b981; }
+        .progress-fill.amber { background: #f59e0b; }
+        .progress-fill.red { background: #ef4444; }
+
+        /* Tables */
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+        th { background: #1f2937; color: var(--text-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 12px 16px; border-bottom: 1px solid var(--border-color); }
+        td { padding: 12px 16px; border-bottom: 1px solid rgba(55, 65, 81, 0.5); color: #e5e7eb; }
+        tr:hover td { background: rgba(55, 65, 81, 0.3); }
+
+        /* Details 2-col info grid */
+        .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+        .info-item { background: #1a2234; padding: 14px 18px; border-radius: 10px; border: 1px solid var(--border-color); }
+        .info-label { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; margin-bottom: 4px; }
+        .info-value { font-size: 14px; font-weight: 600; color: #fff; word-break: break-all; }
+
+        .toast { position: fixed; bottom: 24px; right: 24px; background: #10b981; color: #fff; padding: 12px 20px; border-radius: 8px; font-weight: 600; font-size: 13px; display: none; box-shadow: 0 4px 16px rgba(0,0,0,0.5); z-index: 1000; }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">
+            <a href="/admin" class="back-link">← Back to Platform Console</a>
+            <span class="nav-badge">Platform Administration</span>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted);" id="nav-timestamp">--</div>
+    </nav>
+
+    <div class="container" id="mainContainer">
+        <!-- Loading State -->
+        <div id="loadingState" style="text-align: center; padding: 60px 0; color: var(--text-muted);">
+            <div style="font-size: 32px; margin-bottom: 12px;">⏳</div>
+            <div>Loading organisation 360° details...</div>
+        </div>
+
+        <!-- Content Area (Rendered via JS) -->
+        <div id="contentArea" style="display: none; display: flex; flex-direction: column; gap: 24px;">
+
+            <!-- a) HEADER -->
+            <div class="org-header-card" id="headerSection">
+                <div class="org-identity">
+                    <div class="org-logo-frame" id="hdrLogoFrame">
+                        <span id="hdrLogoFallback">🏢</span>
+                    </div>
+                    <div>
+                        <div class="org-title">
+                            <span id="hdrOrgName">--</span>
+                            <span class="org-slug" id="hdrOrgSlug">--</span>
+                            <span class="badge" id="hdrStatusBadge">ACTIVE</span>
+                            <span class="badge badge-good" id="hdrBillingBadge">GOOD STANDING</span>
+                            <span class="badge badge-plan" id="hdrPlanBadge">VOICE ONLY</span>
+                        </div>
+                        <div class="meta-line">
+                            <span>Created: <strong id="hdrCreatedDate">--</strong></span>
+                            <span>•</span>
+                            <span>Created by: <strong id="hdrCreatedBy">Platform Owner</strong></span>
+                            <span>•</span>
+                            <span>Tenant ID: <code style="font-size:11px;" id="hdrOrgId">--</code></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-outline" onclick="copyLoginLink()">🔗 Copy Login Link</button>
+                    <button class="btn btn-outline" onclick="openEditLimitsModal()">⚙️ Edit Limits</button>
+                    <button class="btn btn-outline" onclick="openCallSettingsModal()">📞 Call Settings</button>
+                    <button class="btn" id="btnToggleStatus" onclick="toggleOrgStatus()">⏸️ Suspend</button>
+                </div>
+            </div>
+
+            <!-- b) KPI CARDS -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-title">Calls Processed (This Month)</div>
+                    <div class="kpi-val" id="kpiCalls">0</div>
+                    <div class="kpi-sub">Total inbound &amp; transferred</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">AI Voice Minutes (Used / Limit)</div>
+                    <div class="kpi-val" id="kpiMinutes">0 / 0</div>
+                    <div class="kpi-sub" id="kpiMinutesSub">0% of quota consumed</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Open Tickets</div>
+                    <div class="kpi-val" id="kpiTickets">0</div>
+                    <div class="kpi-sub"><span id="kpiEscalatedCount" style="color:#f59e0b; font-weight:700;">0</span> currently escalated</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Company Staff Count</div>
+                    <div class="kpi-val" id="kpiStaffTotal">0</div>
+                    <div class="kpi-sub" id="kpiStaffRoles">0 Admins &bull; 0 Supervisors &bull; 0 Agents</div>
+                </div>
+            </div>
+
+            <!-- c) SERVICES AND USAGE -->
+            <div class="section-card">
+                <div class="section-header">
+                    <div class="section-title">📡 Services &amp; Quota Usage</div>
+                    <div style="font-size:12px; color:var(--text-muted);">Real-time metrics from UsageEvents and organisation quotas</div>
+                </div>
+                <div class="service-grid" id="servicesGrid">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- d) STAFF OF THIS COMPANY -->
+            <div class="section-card">
+                <div class="section-header">
+                    <div class="section-title">👥 Company Staff &amp; Team Members</div>
+                    <button class="btn btn-primary btn-sm" onclick="openAddStaffModal()">+ Add Staff</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Created By</th>
+                            <th>Created At</th>
+                        </tr>
+                    </thead>
+                    <tbody id="staffTableBody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 2-COL ROW: COMPANY INFO + BRANDING & CALL SETTINGS -->
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap:24px;">
+                <!-- e) COMPANY INFORMATION -->
+                <div class="section-card">
+                    <div class="section-title" style="margin-bottom:18px;">🏢 Company Information</div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-label">Legal Name</div>
+                            <div class="info-value" id="infLegalName">--</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Login Link</div>
+                            <div class="info-value"><a href="#" id="infLoginLink" target="_blank" style="color:#38bdf8; text-decoration:none;">--</a></div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Operating Timezone</div>
+                            <div class="info-value" id="infTimezone">--</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Languages</div>
+                            <div class="info-value" id="infLanguages">--</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Admin Contact</div>
+                            <div class="info-value" id="infAdminContact">--</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Billing Status</div>
+                            <div class="info-value" id="infBillingStatus">--</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- f) BRANDING & CALL SETTINGS -->
+                <div class="section-card">
+                    <div class="section-title" style="margin-bottom:18px;">🎙️ Branding &amp; Call Settings</div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-label">Phone Numbers</div>
+                            <div class="info-value" id="infPhoneNumbers">--</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Brand Colour</div>
+                            <div class="info-value" style="display:flex; align-items:center; gap:8px;">
+                                <span id="infBrandColorBox" style="display:inline-block; width:16px; height:16px; border-radius:4px;"></span>
+                                <span id="infBrandColorHex">--</span>
+                            </div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">AI Voice Persona</div>
+                            <div class="info-value" id="infAiVoice">--</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Call Recording</div>
+                            <div class="info-value" id="infRecording">--</div>
+                        </div>
+                        <div class="info-item" style="grid-column: 1 / -1;">
+                            <div class="info-label">Greeting Speech</div>
+                            <div class="info-value" style="font-weight:400; font-size:13px; color:#cbd5e1;" id="infGreeting">--</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- g) BUSINESS HOURS & HOLIDAYS -->
+            <div class="section-card">
+                <div class="section-title" style="margin-bottom:18px;">⏰ Business Hours &amp; Holiday Calendar</div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+                    <div>
+                        <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin-bottom:10px;">Operating Calling Schedule</div>
+                        <div id="businessHoursList" style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                    <div>
+                        <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin-bottom:10px;">Configured Holidays</div>
+                        <div id="holidaysList" style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- h) ACTIVITY LOG -->
+            <div class="section-card">
+                <div class="section-header">
+                    <div class="section-title">📜 Organisation Activity &amp; Audit Trail (Last 20)</div>
+                    <div style="font-size:12px; color:var(--text-muted);">Immutable audit records from OrganisationAuditLog</div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Action</th>
+                            <th>Actor / Email</th>
+                            <th>Timestamp</th>
+                            <th>Changes / Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="activityLogTableBody">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast">Link copied to clipboard!</div>
+
+    <script>
+        const orgId = window.location.pathname.split('/').pop();
+        let orgData = null;
+        const token = sessionStorage.getItem('access_token');
+
+        // Route guard
+        if (!token) {
+            window.location.href = '/platform/login?error=unauthorized';
+        }
+
+        async function loadDetails() {
+            try {
+                const res = await fetch(`/api/v1/admin/organisations/${orgId}/details`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (res.status === 403) {
+                    alert("Access Denied: Platform Owner role required.");
+                    window.location.href = '/platform/login?error=access_denied';
+                    return;
+                }
+                if (res.status === 404) {
+                    document.getElementById('loadingState').innerHTML = `
+                        <div style="font-size:36px; margin-bottom:12px;">❌</div>
+                        <div style="font-size:18px; font-weight:700; color:#fff;">Organisation Not Found</div>
+                        <div style="margin-top:8px;"><a href="/admin" class="btn btn-outline" style="margin-top:12px;">← Back to Console</a></div>
+                    `;
+                    return;
+                }
+                if (!res.ok) throw new Error("Failed to load details");
+
+                orgData = await res.json();
+                renderDetails(orgData);
+
+                document.getElementById('loadingState').style.display = 'none';
+                document.getElementById('contentArea').style.display = 'flex';
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loadingState').innerHTML = `
+                    <div style="font-size:36px; color:#ef4444; margin-bottom:12px;">⚠️</div>
+                    <div>Error loading organisation details. Please check connection.</div>
+                `;
+            }
+        }
+
+        function renderDetails(data) {
+            const org = data.organisation;
+            const kpis = data.kpis;
+            const srv = data.services;
+            const info = data.company_info;
+            const bcs = data.branding_and_call_settings;
+
+            // a) Header
+            document.getElementById('hdrOrgName').textContent = org.name;
+            document.getElementById('hdrOrgSlug').textContent = `/c/${org.slug}`;
+            document.getElementById('hdrOrgId').textContent = org.id;
+            document.getElementById('hdrCreatedDate').textContent = org.created_at ? org.created_at.split('T')[0] : '--';
+            document.getElementById('hdrCreatedBy').textContent = org.created_by || 'Platform Owner';
+            document.getElementById('hdrPlanBadge').textContent = org.plan_summary.toUpperCase();
+
+            // Logo & color
+            const logoUrl = (org.branding && org.branding.logo_url) || null;
+            const pColor = (org.branding && org.branding.primary_color) || '#7c3aed';
+            const logoFrame = document.getElementById('hdrLogoFrame');
+            logoFrame.style.borderColor = pColor;
+            if (logoUrl) {
+                logoFrame.innerHTML = `<img src="${logoUrl}" class="org-logo-img" alt="${org.name}">`;
+            } else {
+                logoFrame.innerHTML = `<span>${org.name.charAt(0)}</span>`;
+                logoFrame.style.background = pColor;
+            }
+
+            // Status badges & buttons
+            const stBadge = document.getElementById('hdrStatusBadge');
+            const toggleBtn = document.getElementById('btnToggleStatus');
+            if (org.is_active && org.status === 'active') {
+                stBadge.className = 'badge badge-active';
+                stBadge.textContent = 'ACTIVE';
+                toggleBtn.className = 'btn btn-danger';
+                toggleBtn.textContent = '⏸️ Suspend Organisation';
+            } else {
+                stBadge.className = 'badge badge-suspended';
+                stBadge.textContent = 'SUSPENDED';
+                toggleBtn.className = 'btn btn-success';
+                toggleBtn.textContent = '▶️ Activate Organisation';
+            }
+
+            const blBadge = document.getElementById('hdrBillingBadge');
+            blBadge.textContent = (org.billing_status || 'good_standing').replace(/_/g, ' ').toUpperCase();
+
+            // b) KPIs
+            document.getElementById('kpiCalls').textContent = kpis.calls_this_month.toLocaleString();
+            document.getElementById('kpiMinutes').textContent = `${kpis.ai_minutes_used.toLocaleString()} / ${kpis.ai_minutes_quota.toLocaleString()}`;
+            const minPct = Math.round((kpis.ai_minutes_used / Math.max(kpis.ai_minutes_quota, 1)) * 100);
+            document.getElementById('kpiMinutesSub').textContent = `${minPct}% of monthly voice quota consumed`;
+
+            document.getElementById('kpiTickets').textContent = kpis.open_tickets_count.toLocaleString();
+            document.getElementById('kpiEscalatedCount').textContent = kpis.escalated_tickets_count.toLocaleString();
+
+            document.getElementById('kpiStaffTotal').textContent = kpis.staff_count_by_role.total;
+            document.getElementById('kpiStaffRoles').textContent = `${kpis.staff_count_by_role.admin} Admins • ${kpis.staff_count_by_role.supervisor} Supervisors • ${kpis.staff_count_by_role.agent} Agents`;
+
+            // c) Services & Usage
+            const sGrid = document.getElementById('servicesGrid');
+            const sMap = [
+                { key: 'voice', name: '📞 AI Voice Telephony', unit: 'minutes' },
+                { key: 'chat', name: '💬 Web Chat Widget', unit: 'messages' },
+                { key: 'whatsapp', name: '📱 WhatsApp Messaging', unit: 'messages' },
+                { key: 'campaigns', name: '📢 Outbound Campaigns', unit: 'messages' }
+            ];
+
+            sGrid.innerHTML = sMap.map(s => {
+                const item = srv[s.key] || { enabled: false, badge: 'OFF', limit: 0, used: 0, percentage: 0, status_text: 'Not included in plan' };
+                const isOff = !item.enabled;
+                const fillClass = item.percentage > 85 ? 'red' : (item.percentage > 70 ? 'amber' : 'green');
+
+                return `
+                    <div class="service-card ${isOff ? 'off' : ''}">
+                        <div class="service-head">
+                            <span class="service-name">${s.name}</span>
+                            <span class="${isOff ? 'service-badge-off' : 'service-badge-on'}">${item.badge}</span>
+                        </div>
+                        ${isOff ? `
+                            <div style="font-size:12px; color:#9ca3af; margin:16px 0;">${item.status_text}</div>
+                            <div style="font-size:11px; color:#6b7280;">Contact platform admin to enable this channel.</div>
+                        ` : `
+                            <div style="font-size:13px; font-weight:700; color:#fff; margin-top:8px;">
+                                ${item.used.toLocaleString()} <span style="font-size:11px; font-weight:400; color:#9ca3af;">/ ${item.limit.toLocaleString()} ${s.unit}</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill ${fillClass}" style="width: ${item.percentage}%"></div>
+                            </div>
+                            <div style="display:flex; justify-content:space-between; font-size:11px; color:#9ca3af;">
+                                <span>${item.percentage}% consumed</span>
+                                <span>${item.status_text}</span>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }).join('');
+
+            // d) Staff
+            const sBody = document.getElementById('staffTableBody');
+            if (!data.staff || data.staff.length === 0) {
+                sBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#9ca3af; padding:24px;">No staff accounts created for this company yet.</td></tr>`;
+            } else {
+                sBody.innerHTML = data.staff.map(u => `
+                    <tr>
+                        <td><strong>${u.name}</strong></td>
+                        <td>${u.email}</td>
+                        <td><span class="badge badge-plan">${u.role.toUpperCase()}</span></td>
+                        <td><span class="badge ${u.is_active ? 'badge-active' : 'badge-suspended'}">${u.status}</span></td>
+                        <td>${u.created_by || 'Platform Owner'}</td>
+                        <td>${u.created_at ? u.created_at.split('T')[0] : '--'}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // e) Company Info
+            document.getElementById('infLegalName').textContent = info.legal_name;
+            const fullLoginUrl = `${window.location.origin}${info.login_link}`;
+            const loginLinkEl = document.getElementById('infLoginLink');
+            loginLinkEl.href = info.login_link;
+            loginLinkEl.textContent = fullLoginUrl;
+            document.getElementById('infTimezone').textContent = info.timezone;
+            document.getElementById('infLanguages').textContent = (info.languages || []).join(', ');
+            document.getElementById('infAdminContact').textContent = info.admin_contact;
+            document.getElementById('infBillingStatus').textContent = info.billing_status.toUpperCase();
+
+            // f) Branding & Call Settings
+            document.getElementById('infPhoneNumbers').textContent = (bcs.phone_numbers && bcs.phone_numbers.length) ? bcs.phone_numbers.join(', ') : 'None configured';
+            document.getElementById('infBrandColorBox').style.background = bcs.primary_color;
+            document.getElementById('infBrandColorHex').textContent = bcs.primary_color;
+            document.getElementById('infAiVoice').textContent = bcs.ai_voice_id;
+            document.getElementById('infRecording').textContent = bcs.recording_enabled ? `Enabled (${bcs.retention_days} days retention)` : 'Disabled';
+            document.getElementById('infGreeting').textContent = `"${bcs.greeting_text}"`;
+
+            // g) Hours & Holidays
+            const bhList = document.getElementById('businessHoursList');
+            const hours = data.business_hours_and_holidays.business_hours || {};
+            if (Object.keys(hours).length === 0) {
+                bhList.innerHTML = `<span style="color:#9ca3af;">Default Standard Hours (Mon - Fri: 09:00 - 18:00)</span>`;
+            } else {
+                bhList.innerHTML = Object.entries(hours).map(([k, v]) => `
+                    <div style="display:flex; justify-content:space-between; border-bottom:1px solid #1f2937; padding:4px 0;">
+                        <span style="font-weight:600; text-transform:capitalize;">${k.replace(/_/g, ' ')}:</span>
+                        <span style="color:#38bdf8;">${v}</span>
+                    </div>
+                `).join('');
+            }
+
+            const hList = document.getElementById('holidaysList');
+            const hols = data.business_hours_and_holidays.holidays || [];
+            if (hols.length === 0) {
+                hList.innerHTML = `<span style="color:#9ca3af;">No specific holidays scheduled. Standard hours apply year-round.</span>`;
+            } else {
+                hList.innerHTML = hols.map(h => `
+                    <div style="display:flex; justify-content:space-between; border-bottom:1px solid #1f2937; padding:4px 0;">
+                        <span><strong>${h.date}</strong> - ${h.name}</span>
+                        <span style="color:#f87171;">${h.closed ? 'CLOSED' : (h.hours || 'Special Hours')}</span>
+                    </div>
+                `).join('');
+            }
+
+            // h) Activity Log
+            const actBody = document.getElementById('activityLogTableBody');
+            if (!data.activity_log || data.activity_log.length === 0) {
+                actBody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#9ca3af; padding:20px;">No audit events logged yet for this company.</td></tr>`;
+            } else {
+                actBody.innerHTML = data.activity_log.map(a => `
+                    <tr>
+                        <td><strong>${a.action}</strong></td>
+                        <td>${a.user_email || 'system'}</td>
+                        <td>${a.created_at ? a.created_at.replace('T', ' ').substring(0, 19) : '--'}</td>
+                        <td style="font-family:monospace; font-size:11px; color:#cbd5e1;">${JSON.stringify(a.new_value || a.old_value || {})}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        async function toggleOrgStatus() {
+            if (!orgData) return;
+            const org = orgData.organisation;
+            const action = org.is_active ? 'suspend' : 'activate';
+            const confirmMsg = `Are you sure you want to ${action.toUpperCase()} organisation "${org.name}"?`;
+            if (!confirm(confirmMsg)) return;
+
+            try {
+                const res = await fetch(`/api/v1/admin/tenant/${org.id}/toggle-status`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    showToast(`Organisation ${action}ed successfully.`);
+                    loadDetails();
+                } else {
+                    alert("Failed to update status");
+                }
+            } catch (e) {
+                alert("Error toggling status: " + e.message);
+            }
+        }
+
+        function copyLoginLink() {
+            if (!orgData) return;
+            const fullUrl = `${window.location.origin}/c/${orgData.organisation.slug}/login`;
+            navigator.clipboard.writeText(fullUrl).then(() => {
+                showToast("Login link copied to clipboard!");
+            });
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.style.display = 'block';
+            setTimeout(() => { t.style.display = 'none'; }, 2500);
+        }
+
+        function openEditLimitsModal() {
+            window.location.href = `/admin?edit_limits=${orgId}`;
+        }
+
+        function openCallSettingsModal() {
+            window.location.href = `/admin?call_settings=${orgId}`;
+        }
+
+        function openAddStaffModal() {
+            window.location.href = `/admin?add_staff=${orgId}`;
+        }
+
+        loadDetails();
+    </script>
+</body>
+</html>
+

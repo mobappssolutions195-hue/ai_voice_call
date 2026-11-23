@@ -138,6 +138,13 @@ def platform_login_page():
     return FileResponse(html_path)
 
 
+@app.api_route("/platform/organisations/{org_id}", methods=["GET", "HEAD"], include_in_schema=False)
+def platform_organisation_details_page(org_id: str):
+    """Platform Owner 360-degree company details page."""
+    html_path = os.path.join(os.path.dirname(__file__), "static", "company_details.html")
+    return FileResponse(html_path)
+
+
 @app.api_route("/c/{org_slug}/login", methods=["GET", "HEAD"], include_in_schema=False)
 def company_login_page(org_slug: str, db=None):
     """Company login page – validates org slug exists and is active before serving HTML."""

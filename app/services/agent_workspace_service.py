@@ -9,6 +9,7 @@ from app.models.chat import ChatSession, ChatMessage, ChatSessionStatus
 from app.models.ticket import Ticket, TicketStatus, TicketPriority
 from app.models.user import User, UserRole, AgentPresenceStatus
 from app.models.department import Department
+from app.models.organisation import Organisation
 from app.schemas.agent_workspace import (
     QueueItemResponse,
     AcceptItemRequest,
@@ -39,77 +40,82 @@ class AgentWorkspaceService:
         now = datetime.now(timezone.utc)
         items: List[QueueItemResponse] = []
 
-        # 1. Queued Calls
-        call_q = db.query(CallSession).filter(
-            CallSession.organisation_id == organisation_id,
-            CallSession.is_queued == True,
-            CallSession.status.in_([CallStatus.QUEUED.value, CallStatus.TRANSFERRED.value, CallStatus.IN_PROGRESS.value])
-        )
-        if department_id:
-            call_q = call_q.filter(CallSession.department_id == department_id)
+        org = db.query(Organisation).filter(Organisation.id == organisation_id).first()
+        channels = (getattr(org, "enabled_channels", None) or ["voice", "chat", "whatsapp", "campaigns"]) if org else ["voice", "chat", "whatsapp", "campaigns"]
 
-        for c in call_q.all():
-            waiting_secs = 0
-            if c.queue_entered_at:
-                q_time = c.queue_entered_at if c.queue_entered_at.tzinfo else c.queue_entered_at.replace(tzinfo=timezone.utc)
-                waiting_secs = max(0, int((now - q_time).total_seconds()))
-
-            items.append(
-                QueueItemResponse(
-                    id=f"call_{c.id}",
-                    type="call",
-                    session_id=c.id,
-                    customer_name=c.customer_name or "Caller",
-                    customer_phone=c.caller_number,
-                    channel="voice",
-                    department_id=c.department_id,
-                    department_name=c.department_queue_name or "General Support",
-                    ticket_id=c.ticket_id,
-                    ticket_number=c.ticket_number,
-                    ai_summary=c.transcript_summary or "Voice call escalated to department queue.",
-                    escalation_reason=c.escalation_reason or "Escalation requested",
-                    waiting_seconds=waiting_secs,
-                    queue_entered_at=c.queue_entered_at,
-                    status=c.status
-                )
+        # 1. Queued Calls (Only if voice is enabled for this company)
+        if "voice" in channels:
+            call_q = db.query(CallSession).filter(
+                CallSession.organisation_id == organisation_id,
+                CallSession.is_queued == True,
+                CallSession.status.in_([CallStatus.QUEUED.value, CallStatus.TRANSFERRED.value, CallStatus.IN_PROGRESS.value])
             )
+            if department_id:
+                call_q = call_q.filter(CallSession.department_id == department_id)
 
-        # 2. Queued Chats
-        chat_q = db.query(ChatSession).filter(
-            ChatSession.organisation_id == organisation_id,
-            ChatSession.is_queued == True,
-            ChatSession.status.in_([ChatSessionStatus.QUEUED.value, ChatSessionStatus.ESCALATED.value])
-        )
-        if department_id:
-            chat_q = chat_q.filter(ChatSession.department_id == department_id)
+            for c in call_q.all():
+                waiting_secs = 0
+                if c.queue_entered_at:
+                    q_time = c.queue_entered_at if c.queue_entered_at.tzinfo else c.queue_entered_at.replace(tzinfo=timezone.utc)
+                    waiting_secs = max(0, int((now - q_time).total_seconds()))
 
-        for s in chat_q.all():
-            waiting_secs = 0
-            if s.queue_entered_at:
-                q_time = s.queue_entered_at if s.queue_entered_at.tzinfo else s.queue_entered_at.replace(tzinfo=timezone.utc)
-                waiting_secs = max(0, int((now - q_time).total_seconds()))
-
-            dept = db.query(Department).filter(Department.id == s.department_id).first() if s.department_id else None
-
-            items.append(
-                QueueItemResponse(
-                    id=f"chat_{s.id}",
-                    type="chat",
-                    session_id=s.id,
-                    customer_name=s.customer_name or "Web Visitor",
-                    customer_phone=s.customer_phone,
-                    channel=s.channel,
-                    department_id=s.department_id,
-                    department_name=dept.name if dept else "Digital Care",
-                    ticket_id=s.ticket_id,
-                    ticket_number=s.ticket_number,
-                    ai_summary="Chat escalated by AI agent to human queue.",
-                    escalation_reason="Customer chat escalation",
-                    waiting_seconds=waiting_secs,
-                    queue_entered_at=s.queue_entered_at,
-                    status=s.status
+                items.append(
+                    QueueItemResponse(
+                        id=f"call_{c.id}",
+                        type="call",
+                        session_id=c.id,
+                        customer_name=c.customer_name or "Caller",
+                        customer_phone=c.caller_number,
+                        channel="voice",
+                        department_id=c.department_id,
+                        department_name=c.department_queue_name or "General Support",
+                        ticket_id=c.ticket_id,
+                        ticket_number=c.ticket_number,
+                        ai_summary=c.transcript_summary or "Voice call escalated to department queue.",
+                        escalation_reason=c.escalation_reason or "Escalation requested",
+                        waiting_seconds=waiting_secs,
+                        queue_entered_at=c.queue_entered_at,
+                        status=c.status
+                    )
                 )
+
+        # 2. Queued Chats (Only if chat or whatsapp is enabled for this company)
+        if "chat" in channels or "whatsapp" in channels:
+            chat_q = db.query(ChatSession).filter(
+                ChatSession.organisation_id == organisation_id,
+                ChatSession.is_queued == True,
+                ChatSession.status.in_([ChatSessionStatus.QUEUED.value, ChatSessionStatus.ESCALATED.value])
             )
+            if department_id:
+                chat_q = chat_q.filter(ChatSession.department_id == department_id)
+
+            for s in chat_q.all():
+                waiting_secs = 0
+                if s.queue_entered_at:
+                    q_time = s.queue_entered_at if s.queue_entered_at.tzinfo else s.queue_entered_at.replace(tzinfo=timezone.utc)
+                    waiting_secs = max(0, int((now - q_time).total_seconds()))
+
+                dept = db.query(Department).filter(Department.id == s.department_id).first() if s.department_id else None
+
+                items.append(
+                    QueueItemResponse(
+                        id=f"chat_{s.id}",
+                        type="chat",
+                        session_id=s.id,
+                        customer_name=s.customer_name or "Web Visitor",
+                        customer_phone=s.customer_phone,
+                        channel="chat",
+                        department_id=s.department_id,
+                        department_name=dept.name if dept else "Customer Care",
+                        ticket_id=s.ticket_id,
+                        ticket_number=s.ticket_number,
+                        ai_summary=getattr(s, "transcript_summary", None) or "Visitor requested human agent assistance.",
+                        escalation_reason=getattr(s, "escalation_reason", None) or "Customer requested escalation",
+                        waiting_seconds=waiting_secs,
+                        queue_entered_at=s.queue_entered_at,
+                        status=s.status
+                    )
+                )
 
         # Sort: longest waiting first
         items.sort(key=lambda x: x.waiting_seconds, reverse=True)

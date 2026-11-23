@@ -1,3 +1,4 @@
+import re
 from typing import Optional, List
 from sqlalchemy.orm import Session
 from app.models.organisation import Organisation
@@ -23,6 +24,25 @@ class AIAgentService:
         llm_adapter = get_llm_adapter()
 
         # Step 1: Semantic retrieval scoped strictly to organisation.id
+        query_clean = request.customer_query.lower().strip()
+        greetings_list = {"hello", "hi", "hey", "good morning", "good afternoon", "good evening", "greetings"}
+        query_words = set(re.findall(r"[a-z0-9]+", query_clean))
+        if query_words and query_words.issubset(greetings_list):
+            org_greeting = (
+                (organisation.branding or {}).get("greeting_message")
+                or (organisation.branding or {}).get("greeting_text")
+                or f"Hello! Welcome to {organisation.name}. How can I assist you today?"
+            )
+            return AIPromptResponse(
+                answer=org_greeting,
+                confidence_score=0.95,
+                is_grounded=True,
+                retrieved_sources=[f"{organisation.name} Official Greeting"],
+                is_escalated=False,
+                suggested_category="General",
+                suggested_priority="Low"
+            )
+
         search_result = KnowledgeBaseService.search_knowledge_base(
             db=db,
             organisation_id=organisation.id,
@@ -30,6 +50,25 @@ class AIAgentService:
             top_k=2,
             min_confidence=0.70
         )
+
+        # Check if query inquires about business hours
+        hours_keywords = ["business hours", "operating hours", "hours of operation", "when are you open", "closing hours", "work hours"]
+        if any(hk in query_clean for hk in hours_keywords):
+            has_kb_hours = any("hours" in m.content.lower() or "open" in m.content.lower() for m in search_result.matches) if search_result else False
+            if not has_kb_hours or search_result.best_confidence < 0.85:
+                from app.core.business_hours import is_within_business_hours
+                is_open, hours_desc = is_within_business_hours(organisation)
+                status_str = "open" if is_open else "closed"
+                ans = f"Based on {organisation.name}'s official schedule: Operating business hours are {hours_desc} ({organisation.timezone}). We are currently {status_str}."
+                return AIPromptResponse(
+                    answer=ans,
+                    confidence_score=0.95,
+                    is_grounded=True,
+                    retrieved_sources=[f"{organisation.name} Business Hours Configuration"],
+                    is_escalated=False,
+                    suggested_category="General",
+                    suggested_priority="Low"
+                )
 
         context_chunks = [f"{m.source_title}: {m.content}" for m in search_result.matches]
 

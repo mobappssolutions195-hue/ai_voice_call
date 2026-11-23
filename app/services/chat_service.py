@@ -19,7 +19,10 @@ from app.schemas.ai import AIPromptRequest
 from app.services.ai_service import AIAgentService
 from app.services.ticket_service import TicketService
 from app.core.exceptions import ResourceNotFoundException
+from app.core.business_hours import is_within_business_hours
 from app.core.websocket_manager import ws_manager
+from app.services.access_guard import check_org_access
+from app.services.usage_service import UsageService
 
 
 class ChatService:
@@ -29,6 +32,11 @@ class ChatService:
         organisation_id: str,
         req: ChatStartRequest
     ) -> ChatSession:
+        org = db.query(Organisation).filter(Organisation.id == organisation_id).first()
+        if not org:
+            raise ResourceNotFoundException("Organisation")
+        check_org_access(db, org, "chat")
+
         token = f"chat_{uuid.uuid4().hex}"
         session = ChatSession(
             id=str(uuid.uuid4()),
@@ -59,6 +67,16 @@ class ChatService:
 
         if not session:
             raise ResourceNotFoundException("ChatSession")
+
+        check_org_access(db, organisation, "chat")
+        UsageService.record_usage(
+            db=db,
+            organisation_id=organisation.id,
+            channel="chat",
+            quantity=1,
+            unit="messages",
+            reference_id=session_id
+        )
 
         # Save user message
         user_msg = ChatMessage(
@@ -167,13 +185,23 @@ class ChatService:
     def get_widget_config(db: Session, org_identifier: str) -> WidgetConfigResponse:
         """Returns public branding and configuration for the embeddable chat widget."""
         org = ChatService.resolve_organisation(db, org_identifier)
+        enabled_channels = getattr(org, "enabled_channels", None) or ["voice", "chat", "whatsapp", "campaigns"]
+        is_chat_enabled = "chat" in enabled_channels and org.is_active and org.status != "suspended"
+
         branding = org.branding or {}
 
         primary_color = branding.get("primary_color", "#2563eb")
         logo_url = branding.get("logo_url", "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/1f916.png")
         tagline = branding.get("company_tagline", "AI Customer Assistant")
 
-        greeting = f"Hello! Welcome to {org.name}. How can I assist you today?"
+        if not is_chat_enabled:
+            greeting = "Service not available. Online chat support is currently disabled for this organisation."
+        else:
+            greeting = (
+                (org.branding or {}).get("greeting_message")
+                or (org.branding or {}).get("greeting_text")
+                or f"Hello! Welcome to {org.name}. How can I assist you today?"
+            )
 
         return WidgetConfigResponse(
             organisation_id=org.id,
@@ -193,6 +221,9 @@ class ChatService:
     def start_widget_session(db: Session, req: WidgetSessionStartRequest) -> WidgetSessionResponse:
         """Initializes a public widget session for an anonymous or returning visitor."""
         org = ChatService.resolve_organisation(db, req.org)
+        enabled_channels = getattr(org, "enabled_channels", None) or ["voice", "chat", "whatsapp", "campaigns"]
+        is_chat_enabled = "chat" in enabled_channels and org.is_active and org.status != "suspended"
+
         token = f"wgt_{uuid.uuid4().hex}"
 
         session = ChatSession(
@@ -208,7 +239,14 @@ class ChatService:
         db.commit()
         db.refresh(session)
 
-        greeting = f"Hello! Welcome to {org.name}. How can I assist you today?"
+        if not is_chat_enabled:
+            greeting = "Service not available. Online chat support is currently disabled for this organisation."
+        else:
+            greeting = (
+                (org.branding or {}).get("greeting_message")
+                or (org.branding or {}).get("greeting_text")
+                or f"Hello! Welcome to {org.name}. How can I assist you today?"
+            )
         return WidgetSessionResponse(
             session_id=session.id,
             session_token=session.session_token,
@@ -222,6 +260,8 @@ class ChatService:
         """
         Processes visitor message in the embeddable widget:
         - Resolves tenant from session token.
+        - Enforces access guard (channel enabled, suspension, billing status, chat limits).
+        - Records UsageEvent for chat messages.
         - Calls the EXACT SAME KB and AI service (AIAgentService.process_query).
         - If low confidence or complaint, auto-creates ticket & queues for human agent.
         """
@@ -232,6 +272,19 @@ class ChatService:
         org = db.query(Organisation).filter(Organisation.id == session.organisation_id).first()
         if not org:
             raise ResourceNotFoundException("Organisation")
+
+        # Access guard enforcement
+        check_org_access(db, org, "chat")
+
+        # Record usage event
+        UsageService.record_usage(
+            db=db,
+            organisation_id=org.id,
+            channel="chat",
+            quantity=1,
+            unit="messages",
+            reference_id=session.id
+        )
 
         # Update customer phone if provided
         if req.customer_phone and not session.customer_phone:

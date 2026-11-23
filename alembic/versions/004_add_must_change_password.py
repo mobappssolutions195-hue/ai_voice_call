@@ -46,3 +46,4 @@ def downgrade() -> None:
         op.drop_column("users", "must_change_password")
     except Exception:
         pass
+

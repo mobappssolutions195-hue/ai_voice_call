@@ -4,7 +4,13 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import RequireRole
 from app.models.user import UserRole
-from app.schemas.organisation import OrganisationResponse, OrganisationLimitsUpdate
+from app.schemas.organisation import (
+    OrganisationResponse,
+    OrganisationLimitsUpdate,
+    OrganisationAuditLogResponse,
+    OrganisationAlertResponse,
+    CallSettingsUpdate,
+)
 from app.schemas.billing import (
     BillingRecordResponse,
     BillingGenerateRequest,
@@ -12,6 +18,7 @@ from app.schemas.billing import (
 )
 from app.services.platform_admin_service import PlatformAdminService
 from app.services.organisation_service import OrganisationService
+from app.services.audit_service import OrganisationAuditService
 from app.core.exceptions import ResourceNotFoundException
 
 router = APIRouter()
@@ -40,6 +47,19 @@ def list_organisations_admin(
     return overview["organisations"]
 
 
+@router.get("/organisations/{org_id}/details")
+def get_organisation_details(
+    org_id: str,
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value])),
+    db: Session = Depends(get_db)
+):
+    """
+    Detailed 360-degree organisation view for Platform Owner.
+    Returns KPIs, enabled channels, usage events, staff members, settings, and audit trail.
+    """
+    return PlatformAdminService.get_organisation_details(db, org_id)
+
+
 @router.post("/tenant/{org_id}/toggle-status")
 def toggle_tenant_status(
     org_id: str,
@@ -51,10 +71,20 @@ def toggle_tenant_status(
     if not org:
         raise ResourceNotFoundException("Organisation")
 
+    old_status = org.status
+    old_active = org.is_active
+
     org.is_active = not org.is_active
     org.status = "active" if org.is_active else "suspended"
     db.commit()
     db.refresh(org)
+
+    OrganisationAuditService.log_action(
+        db, org.id, "status_changed",
+        actor_user_id=current_user.id,
+        old_value={"status": old_status, "is_active": old_active},
+        new_value={"status": org.status, "is_active": org.is_active}
+    )
 
     status_str = "Active" if org.is_active else "Suspended"
     return {
@@ -72,17 +102,23 @@ def update_organisation_limits(
     db: Session = Depends(get_db)
 ):
     """
-    Update tenant limits and quotas:
+    Update tenant limits, services and quotas:
     - Maximum concurrent calls
     - Monthly AI voice/chat minutes quota
-    - Custom quota dictionary
+    - Enabled services / channels
+    - Per-channel limits and overage policy
     """
     org = PlatformAdminService.update_organisation_limits(
         db,
         org_id,
         max_concurrent_calls=limits_in.max_concurrent_calls,
         ai_minutes_quota=limits_in.ai_minutes_quota,
-        limits=limits_in.limits
+        limits=limits_in.limits,
+        enabled_channels=limits_in.enabled_channels,
+        monthly_chat_messages_limit=limits_in.monthly_chat_messages_limit,
+        monthly_whatsapp_limit=limits_in.monthly_whatsapp_limit,
+        monthly_campaign_messages_limit=limits_in.monthly_campaign_messages_limit,
+        usage_overage_policy=limits_in.usage_overage_policy
     )
     return OrganisationResponse.model_validate(org)
 
@@ -182,3 +218,102 @@ def get_system_health(
     active channels, and system totals.
     """
     return PlatformAdminService.get_system_health(db)
+
+
+@router.get("/audit-logs", response_model=List[OrganisationAuditLogResponse])
+def list_audit_logs(
+    org_id: Optional[str] = Query(None, description="Filter by organisation ID"),
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value])),
+    db: Session = Depends(get_db)
+):
+    """Retrieve audit logs for all organisations or a specific organisation."""
+    return PlatformAdminService.get_audit_logs(db, org_id=org_id, limit=limit, offset=offset)
+
+
+@router.get("/organisations/{org_id}/audit-logs", response_model=List[OrganisationAuditLogResponse])
+def get_organisation_audit_logs(
+    org_id: str,
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value])),
+    db: Session = Depends(get_db)
+):
+    """Retrieve audit logs for a specific organisation."""
+    return PlatformAdminService.get_audit_logs(db, org_id=org_id, limit=limit, offset=offset)
+
+
+@router.get("/alerts", response_model=List[OrganisationAlertResponse])
+def list_organisation_alerts(
+    org_id: Optional[str] = Query(None, description="Filter by organisation ID"),
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value])),
+    db: Session = Depends(get_db)
+):
+    """Retrieve active 80% and 100% quota alerts across organisations."""
+    return PlatformAdminService.get_active_alerts(db, org_id=org_id)
+
+
+@router.post("/alerts/{alert_id}/dismiss")
+def dismiss_organisation_alert(
+    alert_id: str,
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value])),
+    db: Session = Depends(get_db)
+):
+    """Dismiss a quota alert."""
+    from app.models.alert import OrganisationAlert
+    alert = db.query(OrganisationAlert).filter(OrganisationAlert.id == alert_id).first()
+    if not alert:
+        raise ResourceNotFoundException("OrganisationAlert")
+    alert.is_dismissed = True
+    db.commit()
+    return {"message": "Alert dismissed successfully", "id": alert_id}
+
+
+@router.get("/usage-daily")
+def get_daily_usage(
+    org_id: Optional[str] = Query(None, description="Filter by organisation ID"),
+    month: Optional[str] = Query(None, description="Billing month (YYYY-MM)"),
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value])),
+    db: Session = Depends(get_db)
+):
+    """Retrieve daily usage events aggregated by channel for the current month."""
+    return PlatformAdminService.get_usage_by_day(db, org_id=org_id, month=month)
+
+
+@router.get("/organisations/{org_id}/call-settings")
+def get_organisation_call_settings(
+    org_id: str,
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value])),
+    db: Session = Depends(get_db)
+):
+    """Get per-organisation call settings and holidays."""
+    org = OrganisationService.get_organisation_by_id(db, org_id)
+    if not org:
+        raise ResourceNotFoundException("Organisation")
+    return {
+        "organisation_id": org.id,
+        "name": org.name,
+        "call_settings": getattr(org, "call_settings", {}) or {},
+        "holidays": getattr(org, "holidays", []) or []
+    }
+
+
+@router.put("/organisations/{org_id}/call-settings")
+def update_organisation_call_settings(
+    org_id: str,
+    payload: CallSettingsUpdate,
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value])),
+    db: Session = Depends(get_db)
+):
+    """Update per-organisation call settings and holidays."""
+    cs_dict = payload.model_dump(exclude_unset=True)
+    holidays = cs_dict.pop("holidays", None)
+    org = PlatformAdminService.update_call_settings(db, org_id, call_settings=cs_dict, holidays=holidays)
+    return {
+        "organisation_id": org.id,
+        "name": org.name,
+        "call_settings": org.call_settings,
+        "holidays": org.holidays,
+        "message": "Call settings updated successfully."
+    }

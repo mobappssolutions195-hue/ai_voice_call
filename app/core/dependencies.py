@@ -45,6 +45,16 @@ def get_current_user(
     if not user:
         raise AuthenticationFailedException("User not found or account deactivated")
 
+    # Reject if user belongs to an inactive or suspended organisation (Platform Owner exempt)
+    if user.role != "platform_owner" and user.organisation_id:
+        from app.models.organisation import Organisation, OrganisationStatus
+        org = db.query(Organisation).filter(Organisation.id == user.organisation_id).first()
+        if not org or not org.is_active or org.status == OrganisationStatus.SUSPENDED.value:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Organisation is currently suspended or inactive. Access blocked."
+            )
+
     # Set tenant context
     if user.organisation_id:
         set_current_tenant_id(str(user.organisation_id))

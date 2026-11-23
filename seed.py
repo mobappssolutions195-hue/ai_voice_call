@@ -336,12 +336,122 @@ def seed_demo_calls_and_tickets(db, org, org_type: str, depts: list, users: list
         print(f" Seeded 15 realistic Ticket records for {org.name} (Mix of Resolved, Closed, Open, Assigned, Escalated).")
 
 
+def seed_demo_organisations(db):
+    """
+    Seed two demo organisations when DEMO_MODE=true:
+    1. Sunrise Clinic: slug sunrise-clinic, enabled_channels ["voice"], limits calls 10, AI minutes 2000,
+       admin priya@sunriseclinic.com, agent amina@sunriseclinic.com.
+    2. QuickCart Store: slug quickcart-store, enabled_channels ["chat","whatsapp"], limits chat 3000, calls 1,
+       admin rohan@quickcart.com.
+    """
+    # 1. Sunrise Clinic
+    sunrise = db.query(Organisation).filter(Organisation.slug == "sunrise-clinic").first()
+    if not sunrise:
+        sunrise = OrganisationService.create_organisation(
+            db,
+            OrganisationCreate(
+                name="Sunrise Clinic",
+                slug="sunrise-clinic",
+                status=OrganisationStatus.ACTIVE.value,
+                timezone="Asia/Kolkata",
+                branding={
+                    "logo_url": "https://sunriseclinic.demo/logo.png",
+                    "primary_color": "#059669",
+                    "greeting_message": "Thank you for calling Sunrise Clinic. How may we assist your healthcare needs today?"
+                },
+                business_hours={"mon_fri": "08:00-18:00", "sat": "09:00-13:00", "sun": "closed"},
+                phone_numbers=["+18005550300"],
+                languages=["en"],
+                ai_voice_id="aura-asteria-en",
+                max_concurrent_calls=10,
+                ai_minutes_quota=2000,
+                enabled_channels=["voice"],
+                monthly_chat_messages_limit=0,
+                monthly_whatsapp_limit=0,
+                monthly_campaign_messages_limit=0,
+                usage_overage_policy="block"
+            )
+        )
+        dept_sunrise = DepartmentService.create_department(
+            db, sunrise.id, DepartmentCreate(name="General Practice & Appointments", description="Clinic consultations and triage")
+        )
+        AuthService.create_user(
+            db,
+            UserCreate(
+                email="priya@sunriseclinic.com",
+                password="DemoPass123!",
+                full_name="Priya Sharma",
+                role=UserRole.ORG_ADMIN,
+                organisation_id=sunrise.id,
+                department_id=dept_sunrise.id
+            )
+        )
+        AuthService.create_user(
+            db,
+            UserCreate(
+                email="amina@sunriseclinic.com",
+                password="DemoPass123!",
+                full_name="Amina Khan",
+                role=UserRole.AGENT,
+                organisation_id=sunrise.id,
+                department_id=dept_sunrise.id
+            )
+        )
+        print(" Seeded Sunrise Clinic (slug: sunrise-clinic, voice-only).")
+
+    # 2. QuickCart Store
+    quickcart = db.query(Organisation).filter(Organisation.slug == "quickcart-store").first()
+    if not quickcart:
+        quickcart = OrganisationService.create_organisation(
+            db,
+            OrganisationCreate(
+                name="QuickCart Store",
+                slug="quickcart-store",
+                status=OrganisationStatus.ACTIVE.value,
+                timezone="Asia/Kolkata",
+                branding={
+                    "logo_url": "https://quickcart.demo/logo.png",
+                    "primary_color": "#d97706",
+                    "greeting_message": "Welcome to QuickCart Customer Support! How can we help with your order?"
+                },
+                business_hours={"mon_fri": "09:00-21:00", "sat_sun": "10:00-18:00"},
+                phone_numbers=[],
+                languages=["en"],
+                ai_voice_id="aura-luna-en",
+                max_concurrent_calls=1,
+                ai_minutes_quota=500,
+                enabled_channels=["chat", "whatsapp"],
+                monthly_chat_messages_limit=3000,
+                monthly_whatsapp_limit=2000,
+                monthly_campaign_messages_limit=0,
+                usage_overage_policy="block"
+            )
+        )
+        dept_qc = DepartmentService.create_department(
+            db, quickcart.id, DepartmentCreate(name="Order Inquiries & Returns", description="Online ecommerce order queries")
+        )
+        AuthService.create_user(
+            db,
+            UserCreate(
+                email="rohan@quickcart.com",
+                password="DemoPass123!",
+                full_name="Rohan Verma",
+                role=UserRole.ORG_ADMIN,
+                organisation_id=quickcart.id,
+                department_id=dept_qc.id
+            )
+        )
+        print(" Seeded QuickCart Store (slug: quickcart-store, chat+whatsapp only).")
+
+
 def run_seed():
     print("Initializing Database schema...")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
 
     try:
+        is_demo = os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes") or getattr(settings, "DEMO_MODE", False)
+
         # Check if already seeded - maintain idempotency
         existing_owner = db.query(User).filter(User.email == "owner@callcentre.platform").first()
         if existing_owner:
@@ -358,6 +468,8 @@ def run_seed():
                 users_c = db.query(User).filter(User.organisation_id == clinic.id).all()
                 ensure_opening_hours_faq(db, clinic, "clinic")
                 seed_demo_calls_and_tickets(db, clinic, "clinic", depts_c, users_c)
+            if is_demo:
+                seed_demo_organisations(db)
             db.commit()
             print("Idempotent seed check complete.")
             return
@@ -849,6 +961,8 @@ def run_seed():
             due_date=now + timedelta(days=15)
         )
         db.add(b2)
+        if is_demo:
+            seed_demo_organisations(db)
         db.commit()
         print(" Seeded 2 Billing & Usage Invoices (Meridian Bank: Paid, HealthFirst Clinic: Pending).")
 

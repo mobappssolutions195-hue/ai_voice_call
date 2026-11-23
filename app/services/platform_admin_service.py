@@ -48,6 +48,20 @@ class PlatformAdminService:
             user_count = db.query(User).filter(User.organisation_id == o.id, User.is_active == True).count()
             usage_pct = round((o.ai_minutes_used / o.ai_minutes_quota * 100.0), 1) if o.ai_minutes_quota > 0 else 0.0
 
+            chat_limit = getattr(o, "monthly_chat_messages_limit", 10000) or 10000
+            chat_used = getattr(o, "chat_messages_used", 0) or 0
+            chat_pct = round((chat_used / chat_limit * 100.0), 1) if chat_limit > 0 else 0.0
+
+            wa_limit = getattr(o, "monthly_whatsapp_limit", 5000) or 5000
+            wa_used = getattr(o, "whatsapp_messages_used", 0) or 0
+            wa_pct = round((wa_used / wa_limit * 100.0), 1) if wa_limit > 0 else 0.0
+
+            camp_limit = getattr(o, "monthly_campaign_messages_limit", 5000) or 5000
+            camp_used = getattr(o, "campaign_messages_used", 0) or 0
+
+            channels = getattr(o, "enabled_channels", None) or ["voice", "chat", "whatsapp", "campaigns"]
+            policy = getattr(o, "usage_overage_policy", "block") or "block"
+
             # Latest billing status
             latest_bill = db.query(BillingRecord).filter(
                 BillingRecord.organisation_id == o.id
@@ -63,10 +77,22 @@ class PlatformAdminService:
                 "ai_minutes_quota": o.ai_minutes_quota,
                 "ai_minutes_used": o.ai_minutes_used,
                 "usage_percent": usage_pct,
+                "monthly_chat_messages_limit": chat_limit,
+                "chat_messages_used": chat_used,
+                "chat_usage_percent": chat_pct,
+                "monthly_whatsapp_limit": wa_limit,
+                "whatsapp_messages_used": wa_used,
+                "whatsapp_usage_percent": wa_pct,
+                "monthly_campaign_messages_limit": camp_limit,
+                "campaign_messages_used": camp_used,
+                "enabled_channels": channels,
+                "usage_overage_policy": policy,
+                "call_settings": getattr(o, "call_settings", {}) or {},
+                "holidays": getattr(o, "holidays", []) or [],
                 "user_count": user_count,
                 "total_calls": call_count,
                 "total_tickets": ticket_count,
-                "billing_status": latest_bill.payment_status if latest_bill else "good_standing",
+                "billing_status": getattr(o, "billing_status", None) or (latest_bill.payment_status if latest_bill else "good_standing"),
                 "created_at": o.created_at.isoformat() if o.created_at else None
             })
 
@@ -95,11 +121,26 @@ class PlatformAdminService:
         org_id: str,
         max_concurrent_calls: Optional[int] = None,
         ai_minutes_quota: Optional[int] = None,
-        limits: Optional[Dict[str, Any]] = None
+        limits: Optional[Dict[str, Any]] = None,
+        enabled_channels: Optional[List[str]] = None,
+        monthly_chat_messages_limit: Optional[int] = None,
+        monthly_whatsapp_limit: Optional[int] = None,
+        monthly_campaign_messages_limit: Optional[int] = None,
+        usage_overage_policy: Optional[str] = None
     ) -> Organisation:
         org = db.query(Organisation).filter(Organisation.id == org_id).first()
         if not org:
             raise ResourceNotFoundException("Organisation")
+
+        old_snapshot = {
+            "max_concurrent_calls": org.max_concurrent_calls,
+            "ai_minutes_quota": org.ai_minutes_quota,
+            "enabled_channels": org.enabled_channels,
+            "monthly_chat_messages_limit": org.monthly_chat_messages_limit,
+            "monthly_whatsapp_limit": org.monthly_whatsapp_limit,
+            "monthly_campaign_messages_limit": org.monthly_campaign_messages_limit,
+            "usage_overage_policy": org.usage_overage_policy
+        }
 
         if max_concurrent_calls is not None:
             if max_concurrent_calls < 1:
@@ -110,6 +151,21 @@ class PlatformAdminService:
             if ai_minutes_quota < 100:
                 raise ValidationErrorException("ai_minutes_quota must be at least 100")
             org.ai_minutes_quota = ai_minutes_quota
+
+        if enabled_channels is not None:
+            org.enabled_channels = enabled_channels
+
+        if monthly_chat_messages_limit is not None:
+            org.monthly_chat_messages_limit = monthly_chat_messages_limit
+
+        if monthly_whatsapp_limit is not None:
+            org.monthly_whatsapp_limit = monthly_whatsapp_limit
+
+        if monthly_campaign_messages_limit is not None:
+            org.monthly_campaign_messages_limit = monthly_campaign_messages_limit
+
+        if usage_overage_policy is not None:
+            org.usage_overage_policy = usage_overage_policy
 
         if limits is not None:
             merged_limits = dict(org.limits or {})
@@ -122,6 +178,144 @@ class PlatformAdminService:
 
         db.commit()
         db.refresh(org)
+
+        new_snapshot = {
+            "max_concurrent_calls": org.max_concurrent_calls,
+            "ai_minutes_quota": org.ai_minutes_quota,
+            "enabled_channels": org.enabled_channels,
+            "monthly_chat_messages_limit": org.monthly_chat_messages_limit,
+            "monthly_whatsapp_limit": org.monthly_whatsapp_limit,
+            "monthly_campaign_messages_limit": org.monthly_campaign_messages_limit,
+            "usage_overage_policy": org.usage_overage_policy
+        }
+
+        from app.services.audit_service import OrganisationAuditService
+        OrganisationAuditService.log_action(
+            db, org.id, "limits_changed",
+            old_value=old_snapshot,
+            new_value=new_snapshot
+        )
+        return org
+
+    @staticmethod
+    def get_usage_by_day(db: Session, org_id: Optional[str] = None, month: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Returns aggregated daily usage per channel from UsageEvent records for the current month."""
+        now = datetime.now(timezone.utc)
+        current_month = month or now.strftime("%Y-%m")
+        from app.models.usage import UsageEvent
+        q = db.query(UsageEvent)
+        if org_id:
+            q = q.filter(UsageEvent.organisation_id == org_id)
+
+        events = q.all()
+        daily: Dict[str, Dict[str, Any]] = {}
+        for ev in events:
+            ev_dt = ev.created_at
+            if not ev_dt:
+                continue
+            date_str = ev_dt.strftime("%Y-%m-%d")
+            if not date_str.startswith(current_month):
+                continue
+            if date_str not in daily:
+                daily[date_str] = {
+                    "date": date_str,
+                    "voice_minutes": 0.0,
+                    "chat_messages": 0.0,
+                    "whatsapp_messages": 0.0,
+                    "campaign_messages": 0.0,
+                    "total_quantity": 0.0
+                }
+            ch = (ev.channel or "").lower().strip()
+            qty = float(ev.quantity or 1.0)
+            if ch == "voice" or ev.unit == "minutes":
+                daily[date_str]["voice_minutes"] += qty
+            elif ch == "chat":
+                daily[date_str]["chat_messages"] += qty
+            elif ch == "whatsapp":
+                daily[date_str]["whatsapp_messages"] += qty
+            elif ch == "campaigns":
+                daily[date_str]["campaign_messages"] += qty
+            daily[date_str]["total_quantity"] += qty
+
+        return sorted(list(daily.values()), key=lambda x: x["date"])
+
+    @staticmethod
+    def get_active_alerts(db: Session, org_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        from app.models.alert import OrganisationAlert
+        q = db.query(OrganisationAlert).filter(OrganisationAlert.is_dismissed == False)
+        if org_id:
+            q = q.filter(OrganisationAlert.organisation_id == org_id)
+        alerts = q.order_by(OrganisationAlert.created_at.desc()).all()
+        results = []
+        for a in alerts:
+            org = db.query(Organisation).filter(Organisation.id == a.organisation_id).first()
+            results.append({
+                "id": a.id,
+                "organisation_id": a.organisation_id,
+                "organisation_name": org.name if org else "Unknown",
+                "channel": a.channel,
+                "threshold_percent": a.threshold_percent,
+                "current_usage": a.current_usage,
+                "limit_value": a.limit_value,
+                "message": a.message,
+                "is_dismissed": a.is_dismissed,
+                "created_at": a.created_at.isoformat() if a.created_at else None
+            })
+        return results
+
+    @staticmethod
+    def get_audit_logs(db: Session, org_id: Optional[str] = None, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
+        from app.models.audit import OrganisationAuditLog
+        q = db.query(OrganisationAuditLog)
+        if org_id:
+            q = q.filter(OrganisationAuditLog.organisation_id == org_id)
+        logs = q.order_by(OrganisationAuditLog.created_at.desc()).offset(offset).limit(limit).all()
+        results = []
+        for log in logs:
+            org = db.query(Organisation).filter(Organisation.id == log.organisation_id).first()
+            results.append({
+                "id": log.id,
+                "organisation_id": log.organisation_id,
+                "organisation_name": org.name if org else "Unknown",
+                "actor_user_id": log.actor_user_id,
+                "action": log.action,
+                "old_value": log.old_value,
+                "new_value": log.new_value,
+                "created_at": log.created_at.isoformat() if log.created_at else None
+            })
+        return results
+
+    @staticmethod
+    def update_call_settings(
+        db: Session,
+        org_id: str,
+        call_settings: Optional[Dict[str, Any]] = None,
+        holidays: Optional[List[Dict[str, Any]]] = None
+    ) -> Organisation:
+        org = db.query(Organisation).filter(Organisation.id == org_id).first()
+        if not org:
+            raise ResourceNotFoundException("Organisation")
+
+        old_cs = org.call_settings
+        old_holidays = org.holidays
+
+        if call_settings is not None:
+            merged_cs = dict(org.call_settings or {})
+            merged_cs.update(call_settings)
+            org.call_settings = merged_cs
+
+        if holidays is not None:
+            org.holidays = holidays
+
+        db.commit()
+        db.refresh(org)
+
+        from app.services.audit_service import OrganisationAuditService
+        OrganisationAuditService.log_action(
+            db, org.id, "call_settings_changed",
+            old_value={"call_settings": old_cs, "holidays": old_holidays},
+            new_value={"call_settings": org.call_settings, "holidays": org.holidays}
+        )
         return org
 
     @staticmethod
@@ -235,19 +429,233 @@ class PlatformAdminService:
         if not record:
             raise ResourceNotFoundException("BillingRecord")
 
-        valid_statuses = [PaymentStatus.PAID.value, PaymentStatus.PENDING.value, PaymentStatus.OVERDUE.value]
-        if payment_status.lower() not in valid_statuses:
+        valid_statuses = [
+            "paid", "good_standing", "pending", "overdue", "suspended_for_nonpayment"
+        ]
+        status_clean = payment_status.lower().strip()
+        if status_clean not in valid_statuses:
             raise ValidationErrorException(f"Invalid status. Must be one of {valid_statuses}")
 
-        record.payment_status = payment_status.lower()
-        if record.payment_status == PaymentStatus.PAID.value:
+        old_status = record.payment_status
+        record.payment_status = status_clean
+        if status_clean in ["paid", "good_standing"]:
             record.paid_at = datetime.now(timezone.utc)
         else:
             record.paid_at = None
 
+        org = db.query(Organisation).filter(Organisation.id == record.organisation_id).first()
+        if org:
+            org.billing_status = "good_standing" if status_clean in ["paid", "good_standing"] else status_clean
+            from app.services.audit_service import OrganisationAuditService
+            OrganisationAuditService.log_action(
+                db, org.id, "billing_status_changed",
+                old_value={"payment_status": old_status},
+                new_value={"payment_status": record.payment_status}
+            )
+
         db.commit()
         db.refresh(record)
         return record
+
+    @staticmethod
+    def get_organisation_details(db: Session, org_id: str) -> Dict[str, Any]:
+        org = db.query(Organisation).filter(Organisation.id == org_id).first()
+        if not org:
+            raise ResourceNotFoundException("Organisation")
+
+        from app.models.audit import OrganisationAuditLog
+        from app.models.usage import UsageEvent
+
+        # 1. Plan summary description
+        channels = org.enabled_channels or ["voice", "chat", "whatsapp", "campaigns"]
+        if set(channels) == {"voice"}:
+            plan_summary = "Voice only"
+        elif set(channels) == {"chat"}:
+            plan_summary = "Chat only"
+        elif set(channels) == {"chat", "whatsapp"}:
+            plan_summary = "Chat & WhatsApp"
+        elif set(channels) == {"voice", "chat", "whatsapp", "campaigns"}:
+            plan_summary = "Enterprise (All Channels)"
+        else:
+            plan_summary = ", ".join([c.capitalize() for c in channels])
+
+        # 2. KPI counts
+        now = datetime.now(timezone.utc)
+        start_of_month = datetime(now.year, now.month, 1, tzinfo=timezone.utc)
+        calls_this_month = db.query(CallSession).filter(
+            CallSession.organisation_id == org.id,
+            CallSession.created_at >= start_of_month
+        ).count()
+        if calls_this_month == 0:
+            calls_this_month = db.query(CallSession).filter(CallSession.organisation_id == org.id).count()
+
+        open_tickets = db.query(Ticket).filter(
+            Ticket.organisation_id == org.id,
+            Ticket.status.in_(["New", "Open", "Assigned", "Pending Customer", "Escalated"])
+        ).count()
+        escalated_tickets = db.query(Ticket).filter(
+            Ticket.organisation_id == org.id,
+            Ticket.status == "Escalated"
+        ).count()
+
+        staff_users = db.query(User).filter(User.organisation_id == org.id).order_by(User.created_at.desc()).all()
+        admin_count = sum(1 for u in staff_users if u.role == "org_admin")
+        sup_count = sum(1 for u in staff_users if u.role == "supervisor")
+        agent_count = sum(1 for u in staff_users if u.role == "agent")
+
+        first_admin = next((u for u in staff_users if u.role == "org_admin"), None)
+        admin_contact_str = f"{first_admin.full_name} ({first_admin.email})" if first_admin else "Not assigned"
+
+        # 3. Usage & limits per service
+        voice_on = "voice" in channels
+        voice_limit = org.ai_minutes_quota or 5000
+        voice_used = org.ai_minutes_used or 0
+        voice_pct = min(100.0, round((voice_used / max(voice_limit, 1)) * 100, 1)) if voice_on else 0.0
+
+        chat_on = "chat" in channels
+        chat_limit = getattr(org, "monthly_chat_messages_limit", 10000) or 10000
+        chat_used = getattr(org, "chat_messages_used", 0) or 0
+        chat_pct = min(100.0, round((chat_used / max(chat_limit, 1)) * 100, 1)) if chat_on else 0.0
+
+        wa_on = "whatsapp" in channels
+        wa_limit = getattr(org, "monthly_whatsapp_limit", 5000) or 5000
+        wa_used = getattr(org, "whatsapp_messages_used", 0) or 0
+        wa_pct = min(100.0, round((wa_used / max(wa_limit, 1)) * 100, 1)) if wa_on else 0.0
+
+        camp_on = "campaigns" in channels
+        camp_limit = getattr(org, "monthly_campaign_messages_limit", 5000) or 5000
+        camp_used = getattr(org, "campaign_messages_used", 0) or 0
+        camp_pct = min(100.0, round((camp_used / max(camp_limit, 1)) * 100, 1)) if camp_on else 0.0
+
+        # 4. Activity log (last 20)
+        logs = db.query(OrganisationAuditLog).filter(
+            OrganisationAuditLog.organisation_id == org.id
+        ).order_by(OrganisationAuditLog.created_at.desc()).limit(20).all()
+
+        return {
+            "organisation": {
+                "id": org.id,
+                "name": org.name,
+                "slug": org.slug,
+                "status": org.status,
+                "is_active": org.is_active,
+                "billing_status": getattr(org, "billing_status", "good_standing") or "good_standing",
+                "plan_summary": plan_summary,
+                "created_at": org.created_at.isoformat() if org.created_at else None,
+                "created_by": "Platform Owner",
+                "login_url": f"/c/{org.slug}/login",
+                "timezone": org.timezone,
+                "languages": org.languages or ["en"],
+                "branding": org.branding or {},
+                "business_hours": org.business_hours or {},
+                "holidays": getattr(org, "holidays", []) or [],
+                "call_settings": getattr(org, "call_settings", {}) or {},
+                "phone_numbers": org.phone_numbers or [],
+                "enabled_channels": channels,
+                "usage_overage_policy": getattr(org, "usage_overage_policy", "block") or "block",
+                "limits": {
+                    "max_concurrent_calls": org.max_concurrent_calls or 10,
+                    "ai_minutes_quota": org.ai_minutes_quota or 5000,
+                    "monthly_chat_messages_limit": chat_limit,
+                    "monthly_whatsapp_limit": wa_limit,
+                    "monthly_campaign_messages_limit": camp_limit,
+                }
+            },
+            "kpis": {
+                "calls_this_month": calls_this_month,
+                "ai_minutes_used": voice_used,
+                "ai_minutes_quota": voice_limit,
+                "open_tickets_count": open_tickets,
+                "escalated_tickets_count": escalated_tickets,
+                "staff_count_by_role": {
+                    "admin": admin_count,
+                    "supervisor": sup_count,
+                    "agent": agent_count,
+                    "total": len(staff_users)
+                }
+            },
+            "services": {
+                "voice": {
+                    "enabled": voice_on,
+                    "badge": "ON" if voice_on else "OFF",
+                    "limit": voice_limit,
+                    "used": voice_used,
+                    "percentage": voice_pct,
+                    "status_text": "Active" if voice_on else "Not included in plan"
+                },
+                "chat": {
+                    "enabled": chat_on,
+                    "badge": "ON" if chat_on else "OFF",
+                    "limit": chat_limit,
+                    "used": chat_used,
+                    "percentage": chat_pct,
+                    "status_text": "Active" if chat_on else "Not included in plan"
+                },
+                "whatsapp": {
+                    "enabled": wa_on,
+                    "badge": "ON" if wa_on else "OFF",
+                    "limit": wa_limit,
+                    "used": wa_used,
+                    "percentage": wa_pct,
+                    "status_text": "Active" if wa_on else "Not included in plan"
+                },
+                "campaigns": {
+                    "enabled": camp_on,
+                    "badge": "ON" if camp_on else "OFF",
+                    "limit": camp_limit,
+                    "used": camp_used,
+                    "percentage": camp_pct,
+                    "status_text": "Active" if camp_on else "Not included in plan"
+                }
+            },
+            "staff": [
+                {
+                    "id": u.id,
+                    "name": u.full_name,
+                    "email": u.email,
+                    "role": u.role,
+                    "is_active": u.is_active,
+                    "status": "Active" if u.is_active else "Disabled",
+                    "created_by": u.created_by if hasattr(u, "created_by") else "Platform Owner",
+                    "created_at": u.created_at.isoformat() if u.created_at else None
+                }
+                for u in staff_users
+            ],
+            "company_info": {
+                "legal_name": org.name,
+                "slug": org.slug,
+                "login_link": f"/c/{org.slug}/login",
+                "timezone": org.timezone,
+                "languages": org.languages or ["en"],
+                "admin_contact": admin_contact_str,
+                "billing_status": getattr(org, "billing_status", "good_standing") or "good_standing",
+                "created_date": org.created_at.strftime("%Y-%m-%d") if org.created_at else None
+            },
+            "branding_and_call_settings": {
+                "phone_numbers": org.phone_numbers or [],
+                "primary_color": (org.branding or {}).get("primary_color", "#2563eb"),
+                "ai_voice_id": org.ai_voice_id or "aura-asteria-en",
+                "greeting_text": (getattr(org, "call_settings", {}) or {}).get("greeting_text") or (org.branding or {}).get("greeting_message") or (org.branding or {}).get("greeting_text") or "Thank you for calling.",
+                "recording_enabled": (getattr(org, "call_settings", {}) or {}).get("recording_enabled", True),
+                "retention_days": (getattr(org, "call_settings", {}) or {}).get("retention_days", 90),
+                "transfer_number": (getattr(org, "call_settings", {}) or {}).get("transfer_number") or (org.phone_numbers[0] if org.phone_numbers else "+18005550199")
+            },
+            "business_hours_and_holidays": {
+                "business_hours": org.business_hours or {},
+                "holidays": getattr(org, "holidays", []) or []
+            },
+            "activity_log": [
+                {
+                    "id": l.id,
+                    "action": l.action,
+                    "user_email": getattr(l, "user_email", None) or getattr(l, "actor_user_id", None) or "system@callcentre.platform",
+                    "old_value": l.old_value,
+                    "new_value": l.new_value,
+                    "created_at": l.created_at.isoformat() if l.created_at else None
+                }
+                for l in logs
+            ]
+        }
 
     @staticmethod
     def get_system_health(db: Session) -> Dict[str, Any]:

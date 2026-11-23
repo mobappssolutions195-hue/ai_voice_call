@@ -91,7 +91,7 @@
       </div>
       <div class="error-msg" id="errorMsg">Company code not found or account is unavailable.</div>
 
-      <div class="example-slugs">
+      <div class="example-slugs" id="exampleSlugs" style="display:none;">
         <div class="example-label">Quick access / Demo companies:</div>
         <div class="slug-chips">
           <span class="slug-chip" onclick="fillSlug('meridian-bank')">meridian-bank</span>
@@ -99,8 +99,8 @@
         </div>
       </div>
 
-      <!-- Quick Credentials Reference for Seeded Demo Accounts -->
-      <div style="margin-top:20px; padding-top:16px; border-top:1px solid #1f293d;">
+      <!-- Quick Credentials Reference for Seeded Demo Accounts (Shown only when DEMO_MODE is true) -->
+      <div id="demoAccountsBox" style="display:none; margin-top:20px; padding-top:16px; border-top:1px solid #1f293d;">
         <div style="font-size:12px; color:#94a3b8; font-weight:600; margin-bottom:8px;">Demo Roles:</div>
         <div style="display:flex; flex-direction:column; gap:4px; font-size:11px; color:#64748b;">
           <span>• <strong>Platform Owner</strong>: owner@callcentre.platform</span>
@@ -149,6 +149,17 @@
         errMsg.style.display = 'block';
       }
     }
+    fetch('/api/v1/public/config')
+      .then(r => r.json())
+      .then(cfg => {
+        if (cfg && cfg.demo_mode) {
+          const ex = document.getElementById('exampleSlugs');
+          const db = document.getElementById('demoAccountsBox');
+          if (ex) ex.style.display = 'block';
+          if (db) db.style.display = 'block';
+        }
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>

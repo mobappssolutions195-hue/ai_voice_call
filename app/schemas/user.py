@@ -21,6 +21,7 @@ class InviteUserRequest(BaseModel):
     full_name: str
     role: UserRole = UserRole.AGENT
     department_id: Optional[str] = None
+    organisation_id: Optional[str] = None
     password: str = Field(default="DemoPass123!", min_length=6)
 
 
@@ -38,6 +39,7 @@ class UserResponse(UserBase):
     must_change_password: bool = False
     organisation_id: Optional[str]
     organisation_name: Optional[str] = None
+    created_by: Optional[str] = "Platform Owner"
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

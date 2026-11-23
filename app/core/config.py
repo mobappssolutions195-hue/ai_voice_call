@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # Regional & Timezone Configuration
     DEFAULT_TIMEZONE: str = "Asia/Kolkata"
 
+    # Demo Mode
+    DEMO_MODE: bool = False
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

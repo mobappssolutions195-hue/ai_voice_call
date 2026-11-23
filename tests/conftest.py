@@ -212,6 +212,10 @@ def setup_test_db():
         )
     )
 
+    # 5. Additional Demo Orgs (Sunrise Clinic & QuickCart Store)
+    from seed import seed_demo_organisations
+    seed_demo_organisations(db)
+
     db.close()
     yield
     Base.metadata.drop_all(bind=engine)

@@ -240,6 +240,7 @@
         <div class="nav-links">
             <span class="nav-link active" onclick="switchTab('overview')">Overview</span>
             <span class="nav-link" onclick="switchTab('organisations')">Organisations & Quotas</span>
+            <span class="nav-link" onclick="switchTab('staff')">All Staff</span>
             <span class="nav-link" onclick="switchTab('billing')">Usage & Billing</span>
             <span class="nav-link" onclick="switchTab('health')">System Health</span>
             <a href="/reports" class="nav-link" target="_blank">Org Analytics ↗</a>
@@ -342,6 +343,43 @@
                         </thead>
                         <tbody id="full-org-table">
                             <tr><td colspan="7" style="text-align:center;">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB: ALL STAFF -->
+        <div id="tab-staff" class="tab-panel">
+            <div class="card">
+                <div class="card-header" style="flex-wrap:wrap; gap:12px;">
+                    <div>
+                        <div class="card-title">Platform-Wide Staff Directory</div>
+                        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">All staff accounts across tenant organisations</div>
+                    </div>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <select id="staff-company-filter" class="form-input" style="width:220px;" onchange="loadStaffList()">
+                            <option value="">All Companies</option>
+                        </select>
+                        <button class="btn btn-sm" onclick="openAddStaffModal()">+ Add Staff Member</button>
+                    </div>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Company</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                                <th>Status</th>
+                                <th>Created By</th>
+                                <th>Created At</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="all-staff-table">
+                            <tr><td colspan="8" style="text-align:center; padding:24px; color:#9ca3af;">Loading staff members...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -506,7 +544,7 @@
                 <button type="button" onclick="closeNewOrgModal()" style="background:transparent; border:none; color:#9ca3af; font-size:18px; cursor:pointer;">&times;</button>
             </div>
 
-            <!-- Stepper Progress Header -->
+            <!-- Stepper Progress Header (5 Steps) -->
             <div class="wizard-steps" id="wizard-steps-header">
                 <div class="wizard-step active" id="step-indicator-1" onclick="goToStep(1)">
                     <div class="wizard-circle">1</div>
@@ -518,10 +556,14 @@
                 </div>
                 <div class="wizard-step" id="step-indicator-3" onclick="goToStep(3)">
                     <div class="wizard-circle">3</div>
-                    <div class="wizard-step-label">Limits</div>
+                    <div class="wizard-step-label">Services</div>
                 </div>
                 <div class="wizard-step" id="step-indicator-4" onclick="goToStep(4)">
                     <div class="wizard-circle">4</div>
+                    <div class="wizard-step-label">Limits</div>
+                </div>
+                <div class="wizard-step" id="step-indicator-5" onclick="goToStep(5)">
+                    <div class="wizard-circle">5</div>
                     <div class="wizard-step-label">Admin</div>
                 </div>
             </div>
@@ -538,7 +580,7 @@
                 <div class="form-group">
                     <label class="form-label">Company URL Slug (Unique Identifier) *</label>
                     <input type="text" class="form-input" id="wiz-slug" placeholder="e.g. metro-transit">
-                    <div style="font-size:11px; color:#9ca3af; margin-top:4px;">Used for tenant portal: <code>/c/&lt;slug&gt;/login</code></div>
+                    <div style="font-size:11px; color:#9ca3af; margin-top:4px;">Used for tenant portal: <code>/c/&lt;slug&gt;/login</code> (lowercase letters, digits, and hyphens only)</div>
                 </div>
                 <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
                     <div class="form-group">
@@ -569,7 +611,7 @@
             <!-- STEP 2: Branding & Voice -->
             <div class="wizard-pane" id="wizard-pane-2">
                 <div class="form-group">
-                    <label class="form-label">Company Logo URL</label>
+                    <label class="form-label">Company Logo URL (Valid http/https URL or empty)</label>
                     <input type="text" class="form-input" id="wiz-logo" placeholder="https://example.com/logo.png">
                 </div>
                 <div class="form-group">
@@ -593,31 +635,85 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Outbound / Inbound Phone Numbers</label>
+                        <label class="form-label" id="wiz-phone-label">Phone Numbers (Required if Voice is ticked) *</label>
                         <input type="text" class="form-input" id="wiz-phones" placeholder="+1-800-555-0199">
                     </div>
                 </div>
             </div>
 
-            <!-- STEP 3: Quotas & Limits -->
+            <!-- STEP 3: Services (Access Management) -->
             <div class="wizard-pane" id="wizard-pane-3">
-                <div class="form-group">
-                    <label class="form-label">Max Concurrent Calls Capacity *</label>
-                    <input type="number" class="form-input" id="wiz-calls" value="15" min="1" max="500">
-                    <div style="font-size:11px; color:#9ca3af; margin-top:4px;">Calls exceeding this quota will receive a polite busy response (HTTP 429).</div>
+                <div style="font-size:13px; color:#cbd5e1; margin-bottom:14px;">Select the communication channels enabled for this company:</div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:16px;">
+                    <label style="display:flex; align-items:center; gap:10px; background:#1f2937; padding:12px 14px; border-radius:10px; border:1px solid #374151; cursor:pointer;">
+                        <input type="checkbox" id="wiz-srv-voice" checked onchange="syncServiceLimitsVisibility()" style="width:18px; height:18px; accent-color:#7c3aed;">
+                        <div>
+                            <div style="font-weight:600; font-size:13px; color:#fff;">📞 Voice Support</div>
+                            <div style="font-size:11px; color:#9ca3af;">Inbound AI telephony & queues</div>
+                        </div>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:10px; background:#1f2937; padding:12px 14px; border-radius:10px; border:1px solid #374151; cursor:pointer;">
+                        <input type="checkbox" id="wiz-srv-chat" checked onchange="syncServiceLimitsVisibility()" style="width:18px; height:18px; accent-color:#7c3aed;">
+                        <div>
+                            <div style="font-weight:600; font-size:13px; color:#fff;">💬 Web Chat Widget</div>
+                            <div style="font-size:11px; color:#9ca3af;">Embeddable website live AI chat</div>
+                        </div>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:10px; background:#1f2937; padding:12px 14px; border-radius:10px; border:1px solid #374151; cursor:pointer;">
+                        <input type="checkbox" id="wiz-srv-whatsapp" checked onchange="syncServiceLimitsVisibility()" style="width:18px; height:18px; accent-color:#7c3aed;">
+                        <div>
+                            <div style="font-weight:600; font-size:13px; color:#fff;">📱 WhatsApp Business</div>
+                            <div style="font-size:11px; color:#9ca3af;">Official WhatsApp Cloud messaging</div>
+                        </div>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:10px; background:#1f2937; padding:12px 14px; border-radius:10px; border:1px solid #374151; cursor:pointer;">
+                        <input type="checkbox" id="wiz-srv-campaigns" checked onchange="syncServiceLimitsVisibility()" style="width:18px; height:18px; accent-color:#7c3aed;">
+                        <div>
+                            <div style="font-weight:600; font-size:13px; color:#fff;">📢 Outbound Campaigns</div>
+                            <div style="font-size:11px; color:#9ca3af;">Automated calls & SMS blasts</div>
+                        </div>
+                    </label>
+                </div>
+                <div style="font-size:12px; color:#9ca3af;">Services that are not ticked will be disabled and will return HTTP 403 upon access.</div>
+            </div>
+
+            <!-- STEP 4: Quotas & Limits (Showing only ticked services) -->
+            <div class="wizard-pane" id="wizard-pane-4">
+                <div id="wiz-limit-voice-row">
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                        <div class="form-group">
+                            <label class="form-label">Max Concurrent Calls *</label>
+                            <input type="number" class="form-input" id="wiz-calls" value="15" min="1" max="500">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Monthly AI Voice Minutes *</label>
+                            <input type="number" class="form-input" id="wiz-voice-minutes" value="5000" min="100" step="500">
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group" id="wiz-limit-chat-row">
+                    <label class="form-label">Monthly Web Chat Messages Limit *</label>
+                    <input type="number" class="form-input" id="wiz-chat-limit" value="10000" min="100" step="1000">
+                </div>
+                <div class="form-group" id="wiz-limit-whatsapp-row">
+                    <label class="form-label">Monthly WhatsApp Messages Limit *</label>
+                    <input type="number" class="form-input" id="wiz-whatsapp-limit" value="5000" min="100" step="500">
+                </div>
+                <div class="form-group" id="wiz-limit-campaigns-row">
+                    <label class="form-label">Monthly Campaign Messages Limit *</label>
+                    <input type="number" class="form-input" id="wiz-campaign-limit" value="5000" min="100" step="500">
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Monthly AI Voice &amp; Chat Minutes Quota *</label>
-                    <input type="number" class="form-input" id="wiz-quota" value="5000" min="100" step="500">
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Daily Outbound Messaging Limit</label>
-                    <input type="number" class="form-input" id="wiz-messaging" value="1000" min="10">
+                    <label class="form-label">Usage Overage Policy</label>
+                    <select class="form-input" id="wiz-overage-policy">
+                        <option value="block">Block traffic on quota limit (HTTP 429/403)</option>
+                        <option value="allow">Allow overage &amp; generate billing alerts</option>
+                    </select>
                 </div>
             </div>
 
-            <!-- STEP 4: First Company Admin -->
-            <div class="wizard-pane" id="wizard-pane-4">
+            <!-- STEP 5: First Company Admin -->
+            <div class="wizard-pane" id="wizard-pane-5">
                 <div class="form-group">
                     <label class="form-label">Administrator Full Name *</label>
                     <input type="text" class="form-input" id="wiz-admin-name" placeholder="e.g. John Doe">
@@ -629,7 +725,7 @@
                 <div class="form-group">
                     <label class="form-label">Temporary Password *</label>
                     <div style="display:flex; gap:8px;">
-                        <input type="text" class="form-input" id="wiz-admin-password" value="MetroPass123!" style="flex:1;">
+                        <input type="text" class="form-input" id="wiz-admin-password" value="" placeholder="Click Generate or enter temporary password" style="flex:1;">
                         <button type="button" class="btn btn-outline" onclick="generateTempPassword()">Generate</button>
                     </div>
                     <div style="font-size:11px; color:#fbbf24; margin-top:4px;">⚠️ User will be forced to change this password on their first login.</div>
@@ -663,6 +759,59 @@
                 <button type="button" class="btn" id="wiz-btn-next" onclick="wizardNext()">Next →</button>
                 <button type="button" class="btn" id="wiz-btn-submit" onclick="submitOnboardingWizard()" style="display:none; background:linear-gradient(135deg,#7c3aed,#2563eb);">Create &amp; Provision Organisation</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Add Staff Member Modal (Platform Owner) -->
+    <div class="modal-overlay" id="add-staff-modal">
+        <div class="modal-box" style="max-width: 500px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <div class="modal-title" style="margin-bottom:0;" id="staff-modal-title">Add Staff Member</div>
+                <button type="button" onclick="closeAddStaffModal()" style="background:transparent; border:none; color:#9ca3af; font-size:18px; cursor:pointer;">&times;</button>
+            </div>
+            <div id="staff-modal-error" style="display:none; padding:10px 14px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); border-radius:8px; color:#fca5a5; font-size:13px; margin-bottom:14px;"></div>
+            
+            <div class="form-group">
+                <label class="form-label">Assign to Company *</label>
+                <select class="form-input" id="staff-modal-org" required>
+                    <option value="" disabled selected>-- Select Company (Required) --</option>
+                </select>
+                <div style="font-size:11px; color:#9ca3af; margin-top:4px;">A company must be explicitly selected; cannot be left blank.</div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Full Name *</label>
+                <input type="text" class="form-input" id="staff-modal-name" placeholder="e.g. Jane Doe">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Work Email Address *</label>
+                <input type="email" class="form-input" id="staff-modal-email" placeholder="e.g. j.doe@company.com">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Staff Role *</label>
+                <select class="form-input" id="staff-modal-role">
+                    <option value="agent">Agent (Handle calls &amp; chats)</option>
+                    <option value="supervisor">Supervisor (Queue monitor &amp; transfers)</option>
+                    <option value="org_admin">Organisation Admin</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Temporary Password *</label>
+                <div style="display:flex; gap:8px;">
+                    <input type="text" class="form-input" id="staff-modal-password" placeholder="Temporary password" style="flex:1;">
+                    <button type="button" class="btn btn-outline" onclick="generateStaffPassword()">Generate</button>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline" onclick="closeAddStaffModal()">Cancel</button>
+                <button type="button" class="btn" id="btn-save-staff" onclick="submitStaffModal()">Create Staff Member</button>
+            </div>
+        </div>
+    </div>
         </div>
     </div>
 
@@ -709,6 +858,7 @@
             });
 
             if (tabId === "overview") drawCharts();
+            if (tabId === "staff") loadStaffList();
         }
 
         async function loadAllData() {
@@ -760,6 +910,23 @@
             fullTbody.innerHTML = "";
             orgSelect.innerHTML = "";
 
+            const staffFilter = document.getElementById("staff-company-filter");
+            const staffModalOrg = document.getElementById("staff-modal-org");
+            if (staffFilter) {
+                const currentVal = staffFilter.value;
+                staffFilter.innerHTML = '<option value="">All Companies</option>';
+                currentOrgs.forEach(o => {
+                    staffFilter.innerHTML += `<option value="${o.id}">${o.name}</option>`;
+                });
+                staffFilter.value = currentVal;
+            }
+            if (staffModalOrg) {
+                staffModalOrg.innerHTML = '<option value="" disabled selected>-- Select Company (Required) --</option>';
+                currentOrgs.forEach(o => {
+                    staffModalOrg.innerHTML += `<option value="${o.id}">${o.name}</option>`;
+                });
+            }
+
             currentOrgs.forEach(org => {
                 // Option in billing modal
                 const opt = document.createElement("option");
@@ -777,7 +944,7 @@
 
                 const rowHtml = `
                     <tr>
-                        <td><strong>${org.name}</strong><br><small style="color:var(--text-muted)">${org.slug}</small></td>
+                        <td><a href="/platform/organisations/${org.id}" style="color:#38bdf8; text-decoration:none; font-weight:700;">${org.name}</a><br><small style="color:var(--text-muted)">${org.slug}</small></td>
                         <td>${statusBadge}</td>
                         <td>
                             <div class="prog-wrap"><div class="prog-bar ${progClass}" style="width:${Math.min(100, org.usage_percent)}%"></div></div>
@@ -787,7 +954,10 @@
                         <td>${org.total_calls} calls</td>
                         <td>${billBadge}</td>
                         <td>
-                            <button class="btn btn-sm btn-outline" onclick="openLimitsModal('${org.id}')">Edit Limits</button>
+                            <div style="display:flex; gap:6px;">
+                                <a href="/platform/organisations/${org.id}" class="btn btn-sm btn-outline" style="text-decoration:none;">View 360°</a>
+                                <button class="btn btn-sm btn-outline" onclick="openLimitsModal('${org.id}')">Edit Limits</button>
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -800,7 +970,7 @@
 
                 const fullRowHtml = `
                     <tr>
-                        <td><strong>${org.name}</strong></td>
+                        <td><a href="/platform/organisations/${org.id}" style="color:#38bdf8; text-decoration:none; font-weight:700;">${org.name}</a></td>
                         <td><code>${org.slug}</code></td>
                         <td>${statusBadge}</td>
                         <td>
@@ -811,6 +981,7 @@
                         <td>${org.user_count} staff users</td>
                         <td>
                             <div style="display:flex; gap:6px;">
+                                <a href="/platform/organisations/${org.id}" class="btn btn-sm btn-outline" style="text-decoration:none;">View 360°</a>
                                 <button class="btn btn-sm btn-outline" onclick="openLimitsModal('${org.id}')">Edit Limits</button>
                                 ${toggleBtn}
                             </div>
@@ -1133,13 +1304,41 @@
             document.getElementById("wiz-admin-password").value = pass;
         }
 
+        function syncServiceLimitsVisibility() {
+            const voiceChecked = document.getElementById("wiz-srv-voice").checked;
+            const chatChecked = document.getElementById("wiz-srv-chat").checked;
+            const waChecked = document.getElementById("wiz-srv-whatsapp").checked;
+            const campChecked = document.getElementById("wiz-srv-campaigns").checked;
+
+            const voiceRow = document.getElementById("wiz-limit-voice-row");
+            const chatRow = document.getElementById("wiz-limit-chat-row");
+            const waRow = document.getElementById("wiz-limit-whatsapp-row");
+            const campRow = document.getElementById("wiz-limit-campaigns-row");
+            const phoneLabel = document.getElementById("wiz-phone-label");
+
+            if (voiceRow) voiceRow.style.display = voiceChecked ? "block" : "none";
+            if (chatRow) chatRow.style.display = chatChecked ? "block" : "none";
+            if (waRow) waRow.style.display = waChecked ? "block" : "none";
+            if (campRow) campRow.style.display = campChecked ? "block" : "none";
+
+            if (phoneLabel) {
+                phoneLabel.textContent = voiceChecked 
+                    ? "Phone Numbers (Required if Voice is ticked) *"
+                    : "Phone Numbers (Optional - Voice disabled)";
+            }
+        }
+
         function goToStep(step) {
-            if (step < 1 || step > 4) return;
+            if (step < 1 || step > 5) return;
             currentWizardStep = step;
             document.getElementById("wizard-error").style.display = "none";
 
+            if (step === 4) {
+                syncServiceLimitsVisibility();
+            }
+
             // Update indicators
-            for (let i = 1; i <= 4; i++) {
+            for (let i = 1; i <= 5; i++) {
                 const el = document.getElementById(`step-indicator-${i}`);
                 const pane = document.getElementById(`wizard-pane-${i}`);
                 if (!el || !pane) continue;
@@ -1155,8 +1354,8 @@
 
             // Update action buttons
             document.getElementById("wiz-btn-prev").style.display = step > 1 ? "inline-block" : "none";
-            document.getElementById("wiz-btn-next").style.display = step < 4 ? "inline-block" : "none";
-            document.getElementById("wiz-btn-submit").style.display = step === 4 ? "inline-block" : "none";
+            document.getElementById("wiz-btn-next").style.display = step < 5 ? "inline-block" : "none";
+            document.getElementById("wiz-btn-submit").style.display = step === 5 ? "inline-block" : "none";
         }
 
         function wizardNext() {
@@ -1171,13 +1370,47 @@
                     err.style.display = "block";
                     return;
                 }
-            } else if (currentWizardStep === 3) {
-                const calls = parseInt(document.getElementById("wiz-calls").value, 10);
-                const quota = parseInt(document.getElementById("wiz-quota").value, 10);
-                if (isNaN(calls) || calls < 1 || isNaN(quota) || quota < 100) {
-                    err.textContent = "Please enter valid numbers for calls capacity and AI minutes.";
+                const slugRegex = /^[a-z0-9-]+$/;
+                if (!slugRegex.test(slug)) {
+                    err.textContent = "Slug must contain only lowercase letters, digits, and hyphens.";
                     err.style.display = "block";
                     return;
+                }
+            } else if (currentWizardStep === 2) {
+                const logo = document.getElementById("wiz-logo").value.trim();
+                if (logo && !logo.startsWith("http://") && !logo.startsWith("https://")) {
+                    err.textContent = "Logo URL must be a valid http or https URL, or left empty.";
+                    err.style.display = "block";
+                    return;
+                }
+                const voiceChecked = document.getElementById("wiz-srv-voice").checked;
+                const phones = document.getElementById("wiz-phones").value.trim();
+                if (voiceChecked && !phones) {
+                    err.textContent = "At least one phone number is required when Voice service is enabled.";
+                    err.style.display = "block";
+                    return;
+                }
+            } else if (currentWizardStep === 3) {
+                const voiceChecked = document.getElementById("wiz-srv-voice").checked;
+                const chatChecked = document.getElementById("wiz-srv-chat").checked;
+                const waChecked = document.getElementById("wiz-srv-whatsapp").checked;
+                const campChecked = document.getElementById("wiz-srv-campaigns").checked;
+                if (!voiceChecked && !chatChecked && !waChecked && !campChecked) {
+                    err.textContent = "At least one communication service must be enabled.";
+                    err.style.display = "block";
+                    return;
+                }
+                syncServiceLimitsVisibility();
+            } else if (currentWizardStep === 4) {
+                const voiceChecked = document.getElementById("wiz-srv-voice").checked;
+                if (voiceChecked) {
+                    const calls = parseInt(document.getElementById("wiz-calls").value, 10);
+                    const quota = parseInt(document.getElementById("wiz-voice-minutes").value, 10);
+                    if (isNaN(calls) || calls < 1 || isNaN(quota) || quota < 100) {
+                        err.textContent = "Please enter valid numbers for calls capacity and AI voice minutes.";
+                        err.style.display = "block";
+                        return;
+                    }
                 }
             }
             goToStep(currentWizardStep + 1);
@@ -1204,9 +1437,18 @@
             const voice = document.getElementById("wiz-voice").value;
             const phones = document.getElementById("wiz-phones").value.split(",").map(s => s.trim()).filter(Boolean);
 
+            const channels = [];
+            if (document.getElementById("wiz-srv-voice").checked) channels.push("voice");
+            if (document.getElementById("wiz-srv-chat").checked) channels.push("chat");
+            if (document.getElementById("wiz-srv-whatsapp").checked) channels.push("whatsapp");
+            if (document.getElementById("wiz-srv-campaigns").checked) channels.push("campaigns");
+
             const calls = parseInt(document.getElementById("wiz-calls").value, 10) || 15;
-            const quota = parseInt(document.getElementById("wiz-quota").value, 10) || 5000;
-            const messaging = parseInt(document.getElementById("wiz-messaging").value, 10) || 1000;
+            const quota = parseInt(document.getElementById("wiz-voice-minutes").value, 10) || 5000;
+            const chatLimit = parseInt(document.getElementById("wiz-chat-limit").value, 10) || 10000;
+            const waLimit = parseInt(document.getElementById("wiz-whatsapp-limit").value, 10) || 5000;
+            const campLimit = parseInt(document.getElementById("wiz-campaign-limit").value, 10) || 5000;
+            const overagePolicy = document.getElementById("wiz-overage-policy").value || "block";
 
             const adminName = document.getElementById("wiz-admin-name").value.trim();
             const adminEmail = document.getElementById("wiz-admin-email").value.trim();
@@ -1229,9 +1471,13 @@
                 greeting_text: greeting || null,
                 ai_voice_id: voice,
                 phone_numbers: phones,
+                enabled_channels: channels,
                 max_concurrent_calls: calls,
                 ai_minutes_quota: quota,
-                daily_messaging_limit: messaging,
+                monthly_chat_messages_limit: chatLimit,
+                monthly_whatsapp_limit: waLimit,
+                monthly_campaign_messages_limit: campLimit,
+                usage_overage_policy: overagePolicy,
                 admin_full_name: adminName,
                 admin_email: adminEmail,
                 admin_password: adminPassword
@@ -1268,7 +1514,7 @@
                 const data = await res.json();
 
                 // Show success pane
-                for (let i = 1; i <= 4; i++) {
+                for (let i = 1; i <= 5; i++) {
                     const p = document.getElementById(`wizard-pane-${i}`);
                     if (p) p.classList.remove("active");
                 }
@@ -1279,10 +1525,9 @@
                 document.getElementById("wiz-login-url-display").value = fullUrl;
                 document.getElementById("wiz-open-login-btn").href = data.login_url;
                 document.getElementById("wiz-success-desc").textContent =
-                    `Organisation "${name}" (${slug}) created with 3 default departments, 3 ticket categories, and initial admin "${adminEmail}".`;
+                    `Organisation "${name}" (${slug}) created with initial admin "${adminEmail}".`;
                 document.getElementById("wizard-pane-success").classList.add("active");
 
-                // Refresh dashboard table
                 loadAllData();
 
             } catch (e) {
@@ -1290,6 +1535,201 @@
                 submitBtn.textContent = "Create & Provision Organisation";
                 err.textContent = "Network error: " + e.message;
                 err.style.display = "block";
+            }
+        }
+
+        // --- All Staff Tab Functions ---
+        async function loadStaffList() {
+            const filterEl = document.getElementById("staff-company-filter");
+            const filterOrgId = filterEl ? filterEl.value : "";
+            const tbody = document.getElementById("all-staff-table");
+            if (!tbody) return;
+
+            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:20px; color:#9ca3af;">Loading staff members...</td></tr>`;
+
+            try {
+                const url = filterOrgId 
+                    ? `/api/v1/users/?organisation_id=${encodeURIComponent(filterOrgId)}`
+                    : `/api/v1/users/`;
+
+                const res = await fetch(url, {
+                    headers: { "Authorization": `Bearer ${platformToken}` }
+                });
+                if (!res.ok) throw new Error("Failed to load staff");
+
+                const users = await res.json();
+                if (users.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:20px; color:#9ca3af;">No staff members found.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = users.map(u => {
+                    const statusBadge = u.is_active
+                        ? `<span class="badge badge-active">Active</span>`
+                        : `<span class="badge badge-suspended">Disabled</span>`;
+                    const roleBadge = `<span class="badge badge-plan">${u.role.toUpperCase()}</span>`;
+                    const toggleAction = u.is_active ? "disable" : "enable";
+                    const btnClass = u.is_active ? "btn-danger" : "btn-success";
+
+                    return `
+                        <tr>
+                            <td><strong>${u.organisation_name || 'Global Platform'}</strong></td>
+                            <td>${u.full_name}</td>
+                            <td>${u.email}</td>
+                            <td>${roleBadge}</td>
+                            <td>${statusBadge}</td>
+                            <td>${u.created_by || 'Platform Owner'}</td>
+                            <td>${u.created_at ? u.created_at.split('T')[0] : '--'}</td>
+                            <td>
+                                <div style="display:flex; gap:6px;">
+                                    <button class="btn btn-sm ${btnClass}" onclick="toggleStaffStatus('${u.id}', ${u.is_active})">
+                                        ${u.is_active ? 'Disable' : 'Enable'}
+                                    </button>
+                                    <button class="btn btn-sm btn-outline" onclick="resetStaffPassword('${u.id}', '${u.full_name}')">
+                                        Reset Pwd
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:20px; color:#ef4444;">Error loading staff: ${err.message}</td></tr>`;
+            }
+        }
+
+        function openAddStaffModal(preselectedOrgId) {
+            const modal = document.getElementById("add-staff-modal");
+            document.getElementById("staff-modal-error").style.display = "none";
+            document.getElementById("staff-modal-name").value = "";
+            document.getElementById("staff-modal-email").value = "";
+            document.getElementById("staff-modal-password").value = "";
+            
+            const orgSelect = document.getElementById("staff-modal-org");
+            if (preselectedOrgId) {
+                orgSelect.value = preselectedOrgId;
+                orgSelect.disabled = true;
+            } else {
+                orgSelect.value = "";
+                orgSelect.disabled = false;
+            }
+            modal.style.display = "flex";
+        }
+
+        function closeAddStaffModal() {
+            document.getElementById("add-staff-modal").style.display = "none";
+        }
+
+        function generateStaffPassword() {
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%";
+            let pass = "Staff";
+            for (let i = 0; i < 8; i++) {
+                pass += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            pass += "1!";
+            document.getElementById("staff-modal-password").value = pass;
+        }
+
+        async function submitStaffModal() {
+            const err = document.getElementById("staff-modal-error");
+            err.style.display = "none";
+
+            const orgId = document.getElementById("staff-modal-org").value;
+            const name = document.getElementById("staff-modal-name").value.trim();
+            const email = document.getElementById("staff-modal-email").value.trim();
+            const role = document.getElementById("staff-modal-role").value;
+            const password = document.getElementById("staff-modal-password").value;
+
+            if (!orgId) {
+                err.textContent = "A company must be explicitly selected.";
+                err.style.display = "block";
+                return;
+            }
+            if (!name || !email || !password) {
+                err.textContent = "Please fill in all fields (Name, Email, Password).";
+                err.style.display = "block";
+                return;
+            }
+
+            try {
+                const res = await fetch("/api/v1/users/", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${platformToken}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        full_name: name,
+                        email: email,
+                        role: role,
+                        password: password,
+                        organisation_id: orgId
+                    })
+                });
+
+                if (!res.ok) {
+                    let detail = "Failed to create staff member.";
+                    try {
+                        const d = await res.json();
+                        detail = d.detail || detail;
+                    } catch (_) {}
+                    err.textContent = detail;
+                    err.style.display = "block";
+                    return;
+                }
+
+                closeAddStaffModal();
+                loadStaffList();
+                loadAllData();
+            } catch (e) {
+                err.textContent = "Error: " + e.message;
+                err.style.display = "block";
+            }
+        }
+
+        async function toggleStaffStatus(userId, currentActive) {
+            const action = currentActive ? "disable" : "enable";
+            if (!confirm(`Are you sure you want to ${action} this staff member?`)) return;
+
+            try {
+                const res = await fetch(`/api/v1/users/${userId}`, {
+                    method: "PATCH",
+                    headers: {
+                        "Authorization": `Bearer ${platformToken}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ is_active: !currentActive })
+                });
+                if (res.ok) {
+                    loadStaffList();
+                } else {
+                    alert("Failed to update staff status");
+                }
+            } catch (e) {
+                alert("Error: " + e.message);
+            }
+        }
+
+        async function resetStaffPassword(userId, userName) {
+            const newPass = prompt(`Enter new temporary password for ${userName}:`, "TempPass123!");
+            if (!newPass) return;
+
+            try {
+                const res = await fetch(`/api/v1/users/${userId}/reset-password`, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${platformToken}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ new_password: newPass })
+                });
+                if (res.ok) {
+                    alert(`Password for ${userName} reset successfully. User will be forced to change it on next login.`);
+                } else {
+                    alert("Failed to reset password");
+                }
+            } catch (e) {
+                alert("Error: " + e.message);
             }
         }
 

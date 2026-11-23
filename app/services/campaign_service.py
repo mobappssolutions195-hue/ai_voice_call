@@ -99,6 +99,18 @@ class CampaignService:
         if not campaign:
             raise ResourceNotFoundException("Campaign")
 
+        from app.models.organisation import Organisation
+        from app.services.access_guard import check_org_access
+        from app.services.usage_service import UsageService
+
+        org = db.query(Organisation).filter(Organisation.id == organisation_id).first()
+        if org:
+            check_org_access(db, org, "campaigns")
+            if campaign.channel == ChannelType.VOICE.value:
+                check_org_access(db, org, "voice")
+            else:
+                check_org_access(db, org, "whatsapp")
+
         # If campaign is already completed, return existing completed results instead of re-zeroing
         if campaign.status == CampaignStatus.COMPLETED.value:
             dialed = sum(1 for c in campaign.contacts if c.dial_attempts > 0 or c.status in [ContactStatus.ANSWERED.value, ContactStatus.DELIVERED.value, ContactStatus.FAILED.value])
@@ -233,6 +245,8 @@ class CampaignService:
                 contact.status = ContactStatus.ANSWERED.value
                 contact.outcome_notes = f"AI Voice completed. SID: {state.call_sid}. Recording: {state.recording_url}"
                 successful += 1
+                UsageService.record_usage(db, organisation_id, "campaigns", 1.0, "messages", campaign.id)
+                UsageService.record_usage(db, organisation_id, "voice", 1.0, "minutes", campaign.id)
 
             else:
                 params = contact.template_parameters or {
@@ -264,6 +278,8 @@ class CampaignService:
                     contact.status = ContactStatus.DELIVERED.value
                     contact.outcome_notes = f"WhatsApp template '{template_name}' delivered. Message ID: {msg_res.message_id}"
                     successful += 1
+                    UsageService.record_usage(db, organisation_id, "campaigns", 1.0, "messages", campaign.id)
+                    UsageService.record_usage(db, organisation_id, "whatsapp", 1.0, "messages", campaign.id)
 
         # Finalize campaign counts and state
         campaign.completed_contacts = sum(

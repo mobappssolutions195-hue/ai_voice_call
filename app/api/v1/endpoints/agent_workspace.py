@@ -21,6 +21,27 @@ from app.services.agent_workspace_service import AgentWorkspaceService
 router = APIRouter()
 
 
+@router.get("/config")
+def get_workspace_config(
+    current_user: User = Depends(get_current_user),
+    current_tenant = Depends(get_current_tenant),
+    db: Session = Depends(get_db)
+):
+    """Returns workspace configuration including enabled services for the agent's organisation."""
+    channels = getattr(current_tenant, "enabled_channels", None) or ["voice", "chat", "whatsapp", "campaigns"]
+    return {
+        "organisation_id": current_tenant.id,
+        "organisation_name": current_tenant.name,
+        "enabled_channels": channels,
+        "voice_enabled": "voice" in channels,
+        "chat_enabled": "chat" in channels,
+        "whatsapp_enabled": "whatsapp" in channels,
+        "campaigns_enabled": "campaigns" in channels,
+        "role": current_user.role,
+        "user_name": current_user.full_name
+    }
+
+
 @router.get("/queue", response_model=List[QueueItemResponse])
 def get_unified_queue(
     department_id: Optional[str] = Query(None, description="Optional filter by department"),
@@ -126,6 +147,16 @@ async def workspace_websocket(websocket: WebSocket, token: Optional[str] = Query
         return
 
     org_id = payload["org_id"]
+    role = payload.get("role")
+    if role != "platform_owner" and org_id:
+        from app.core.database import SessionLocal
+        from app.models.organisation import Organisation, OrganisationStatus
+        with SessionLocal() as db_session:
+            org = db_session.query(Organisation).filter(Organisation.id == org_id).first()
+            if not org or not org.is_active or org.status == OrganisationStatus.SUSPENDED.value:
+                await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+                return
+
     await ws_manager.connect(websocket, org_id)
 
     try:

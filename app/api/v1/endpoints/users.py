@@ -1,27 +1,37 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_password_hash
 from app.core.dependencies import get_current_user, get_current_tenant, RequireRole
 from app.models.user import User, UserRole
+from app.models.organisation import Organisation
 from app.schemas.user import UserResponse, UserCreate, UserUpdate, ResetPasswordRequest
 from app.services.auth_service import AuthService
+from app.services.audit_service import OrganisationAuditService
 
 router = APIRouter()
 
 
 @router.get("/", response_model=List[UserResponse])
 def list_users(
+    organisation_id: Optional[str] = Query(None, description="Optional organisation ID filter for Platform Owner"),
     current_user: User = Depends(get_current_user),
     current_tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db)
 ):
     """
     List staff members.
-    Enforces strict tenant isolation: only users belonging to the current tenant are returned.
+    Platform Owner can list all users across companies or filter by organisation_id.
+    Other roles are strictly scoped to the current tenant.
     """
-    users = AuthService.list_users(db, organisation_id=current_tenant.id)
+    if current_user.role == UserRole.PLATFORM_OWNER.value:
+        query = db.query(User)
+        if organisation_id and organisation_id not in ["all", ""]:
+            query = query.filter(User.organisation_id == organisation_id)
+        users = query.order_by(User.created_at.desc()).all()
+    else:
+        users = AuthService.list_users(db, organisation_id=current_tenant.id)
     return [UserResponse.model_validate(u) for u in users]
 
 
@@ -33,19 +43,48 @@ def create_staff_user(
     db: Session = Depends(get_db)
 ):
     """
-    Create a staff member (supervisor or agent).
+    Create a staff member.
+    Platform Owner must explicitly provide organisation_id (never fall back to a default tenant).
     Org Admins can only create supervisors and agents within their own organisation.
+    Logs creation in OrganisationAuditLog.
     """
-    target_org_id = current_tenant.id if current_user.role != UserRole.PLATFORM_OWNER.value else (user_in.organisation_id or current_tenant.id)
-
-    if current_user.role == UserRole.ORG_ADMIN.value:
-        if user_in.role not in [UserRole.SUPERVISOR, UserRole.AGENT]:
+    target_role = user_in.role.value if hasattr(user_in.role, 'value') else str(user_in.role)
+    if current_user.role != UserRole.PLATFORM_OWNER.value:
+        if target_role not in [UserRole.SUPERVISOR.value, UserRole.AGENT.value]:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Org Admins may only create Supervisors or Agents."
+                detail="Org Admins may only create Supervisors or Agents in their own organisation."
             )
+        target_org_id = current_tenant.id
+    else:
+        if target_role == UserRole.PLATFORM_OWNER.value:
+            target_org_id = None
+        else:
+            if not user_in.organisation_id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="A company (organisation_id) is required when creating staff members."
+                )
+            target_org_id = user_in.organisation_id
+
+    # Verify organisation exists if target_org_id is specified
+    if target_org_id:
+        org = db.query(Organisation).filter(Organisation.id == target_org_id).first()
+        if not org:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Selected organisation not found.")
 
     user = AuthService.create_user(db, user_in, organisation_id=target_org_id)
+
+    # Log in OrganisationAuditLog
+    if target_org_id:
+        OrganisationAuditService.log_action(
+            db=db,
+            organisation_id=target_org_id,
+            action="staff_created",
+            user_id=current_user.id,
+            user_email=current_user.email,
+            new_value={"user_id": user.id, "email": user.email, "role": user.role, "full_name": user.full_name}
+        )
     return UserResponse.model_validate(user)
 
 
@@ -59,7 +98,7 @@ def update_staff_user(
 ):
     """
     Update staff member details, role, department, or active status (disable/enable).
-    Enforces tenant isolation.
+    Enforces tenant isolation and writes to OrganisationAuditLog.
     """
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
@@ -74,6 +113,8 @@ def update_staff_user(
         if user_in.role and user_in.role == UserRole.PLATFORM_OWNER:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cannot assign Platform Owner role")
 
+    old_active = user.is_active
+    old_role = user.role
     if user_in.full_name is not None:
         user.full_name = user_in.full_name
     if user_in.role is not None:
@@ -87,6 +128,21 @@ def update_staff_user(
 
     db.commit()
     db.refresh(user)
+
+    if user.organisation_id:
+        action_name = "staff_updated"
+        if user_in.is_active is not None and user_in.is_active != old_active:
+            action_name = "staff_disabled" if not user.is_active else "staff_enabled"
+        OrganisationAuditService.log_action(
+            db=db,
+            organisation_id=user.organisation_id,
+            action=action_name,
+            user_id=current_user.id,
+            user_email=current_user.email,
+            old_value={"is_active": old_active, "role": old_role},
+            new_value={"is_active": user.is_active, "role": user.role}
+        )
+
     return UserResponse.model_validate(user)
 
 
@@ -100,7 +156,7 @@ def reset_staff_password(
 ):
     """
     Reset a user's password and set must_change_password=True.
-    Enforces tenant isolation.
+    Enforces tenant isolation and writes to OrganisationAuditLog.
     """
     user = db.query(User).filter(User.id == user_id).first()
     if not user:
@@ -116,4 +172,15 @@ def reset_staff_password(
     user.must_change_password = True
     db.commit()
     db.refresh(user)
+
+    if user.organisation_id:
+        OrganisationAuditService.log_action(
+            db=db,
+            organisation_id=user.organisation_id,
+            action="staff_password_reset",
+            user_id=current_user.id,
+            user_email=current_user.email,
+            new_value={"user_id": user.id, "email": user.email}
+        )
+
     return UserResponse.model_validate(user)

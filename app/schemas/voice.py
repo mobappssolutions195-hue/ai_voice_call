@@ -65,6 +65,7 @@ class CallSessionResponse(BaseModel):
     transcript_summary: Optional[str] = None
     full_transcript: Optional[str] = None
     recording_url: Optional[str] = None
+    greeting_message: Optional[str] = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

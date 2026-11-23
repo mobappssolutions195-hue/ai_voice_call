@@ -31,7 +31,16 @@ def start_voice_call(
     Allocates Call SID, initializes audio recorder placeholder, and establishes call state.
     """
     call = VoiceService.start_call(db, current_tenant, start_req)
-    return CallSessionResponse.model_validate(call)
+    res = CallSessionResponse.model_validate(call)
+    branding = current_tenant.branding or {}
+    call_settings = current_tenant.call_settings or {}
+    res.greeting_message = (
+        branding.get("greeting_message")
+        or branding.get("greeting_text")
+        or call_settings.get("greeting_text")
+        or f"Thank you for calling {current_tenant.name}. How may I assist you today?"
+    )
+    return res
 
 
 @router.post("/call/{call_id}/turn", response_model=VoiceTurnResponse)

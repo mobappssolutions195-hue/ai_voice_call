@@ -41,6 +41,34 @@ class Organisation(Base, TimestampMixin):
     ai_minutes_quota: Mapped[int] = mapped_column(Integer, default=5000, nullable=False)
     ai_minutes_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
+    # Multi-Tenant Service Access & Channel Limits
+    enabled_channels: Mapped[List[str]] = mapped_column(
+        JSON, default=lambda: ["voice", "chat", "whatsapp", "campaigns"]
+    )
+    monthly_chat_messages_limit: Mapped[int] = mapped_column(Integer, default=10000, nullable=False)
+    monthly_whatsapp_limit: Mapped[int] = mapped_column(Integer, default=5000, nullable=False)
+    monthly_campaign_messages_limit: Mapped[int] = mapped_column(Integer, default=5000, nullable=False)
+    usage_overage_policy: Mapped[str] = mapped_column(String(20), default="block", nullable=False)  # "block" | "allow"
+
+    # Per-Channel Usage Counters
+    chat_messages_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    whatsapp_messages_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    campaign_messages_used: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    # Call Settings & Holidays
+    call_settings: Mapped[Dict[str, Any]] = mapped_column(JSON, default=lambda: {
+        "greeting_text": "Thank you for calling. How may I assist you today?",
+        "recording_enabled": True,
+        "transfer_number": "+18005550199",
+        "max_call_duration_seconds": 900,
+        "silence_timeout_seconds": 10,
+        "language_default": "en"
+    })
+    holidays: Mapped[List[Dict[str, Any]]] = mapped_column(JSON, default=list)
+
+    # Billing Status
+    billing_status: Mapped[str] = mapped_column(String(50), default="good_standing", nullable=False, index=True)
+
     # Relationships
     departments = relationship("Department", back_populates="organisation", cascade="all, delete-orphan")
     users = relationship("User", back_populates="organisation", cascade="all, delete-orphan")

@@ -23,6 +23,10 @@ from app.services.ticket_service import TicketService
 from app.adapters.factory import get_telephony_adapter
 from app.core.exceptions import ResourceNotFoundException
 from app.core.tenant import scoped_query
+from app.core.business_hours import is_within_business_hours
+from app.services.access_guard import check_org_access
+from app.services.usage_service import UsageService
+from fastapi import HTTPException, status
 
 
 class VoiceService:
@@ -32,12 +36,34 @@ class VoiceService:
         organisation: Organisation,
         req: VoiceCallStartRequest
     ) -> CallSession:
+        # 1. Enforce access guard (channel access, suspension, billing, quotas & concurrency)
+        check_org_access(db, organisation, "voice")
+
         telephony = get_telephony_adapter()
         callee = req.callee_number or (organisation.phone_numbers[0] if organisation.phone_numbers else "+18005550199")
         state = telephony.initiate_call(req.caller_number, callee)
 
         customer_name = req.customer_name or "Caller"
-        recording_placeholder = telephony.get_recording_placeholder(state.call_sid)
+
+        # 2. Recording configuration and path prefix
+        call_settings = organisation.call_settings or {}
+        recording_enabled = call_settings.get("recording_enabled", True)
+        if recording_enabled:
+            # Per-organisation storage prefix
+            recording_url = f"https://storage.callcentre.demo/recordings/{organisation.id}/{state.call_sid}.wav"
+        else:
+            recording_url = None
+
+        # 3. Apply organisation greeting & business hours in its timezone
+        branding = organisation.branding or {}
+        org_greeting = (
+            branding.get("greeting_message")
+            or branding.get("greeting_text")
+            or call_settings.get("greeting_text")
+            or f"Thank you for calling {organisation.name}. How may I assist you today?"
+        )
+        is_open, hours_desc = is_within_business_hours(organisation)
+        hours_status_note = "" if is_open else f" [NOTE: Outside regular business hours ({hours_desc} {organisation.timezone})]"
 
         call = CallSession(
             id=str(uuid.uuid4()),
@@ -52,9 +78,9 @@ class VoiceService:
             ai_handled=True,
             duration_seconds=5,
             ai_latency_ms=1250.0,
-            transcript_summary="Call initiated. Waiting for caller inquiry.",
-            full_transcript=f"[SYSTEM] Call connected to {organisation.name} AI Agent.\n",
-            recording_url=recording_placeholder
+            transcript_summary=f"Call initiated. Initial greeting delivered: {org_greeting[:60]}",
+            full_transcript=f"[SYSTEM] Call connected to {organisation.name} AI Agent.{hours_status_note}\n[AI] {org_greeting}\n",
+            recording_url=recording_url
         )
         db.add(call)
         db.commit()
@@ -211,6 +237,7 @@ class VoiceService:
             else:
                 has_available_agent = agents_query.count() > 0
 
+            is_open, hours_desc = is_within_business_hours(organisation)
             if req.simulate_no_agent:
                 has_available_agent = False
 
@@ -257,22 +284,29 @@ class VoiceService:
                 # Upgrade ticket to Urgent follow-up
                 ticket.priority = TicketPriority.URGENT.value
                 ticket.subject = f"[Callback Follow-up Required] {ticket.subject}"
+                comment_note = f"Outside business hours ({hours_desc} {organisation.timezone})." if not is_open else f"No agents available in {dept_name} queue."
                 TicketService.add_comment(
                     db=db,
                     organisation_id=organisation.id,
                     ticket_id=ticket.id,
                     comment_in=TicketCommentCreate(
-                        content=f"Live Voice Escalation: No agents available in {dept_name} queue. Urgent callback follow-up ticket scheduled.",
+                        content=f"Live Voice Escalation: {comment_note} Urgent callback follow-up ticket scheduled.",
                         is_internal=True
                     ),
                     author_name="Voice AI Engine"
                 )
 
-                spoken_text = (
-                    f"All of our specialists in the {dept_name} department are currently assisting other callers. "
-                    f"I have created high-priority ticket {ticket.ticket_number} and scheduled an urgent callback for you. "
-                    f"Thank you for reaching out."
-                )
+                if not is_open:
+                    spoken_text = (
+                        f"Thank you for contacting {organisation.name}. Our offices are currently closed outside our regular business hours of {hours_desc} ({organisation.timezone}). "
+                        f"I have created an urgent callback ticket reference {ticket.ticket_number}. A specialist will reach out to you on the next business day."
+                    )
+                else:
+                    spoken_text = (
+                        f"All of our specialists in the {dept_name} department are currently assisting other callers. "
+                        f"I have created high-priority ticket {ticket.ticket_number} and scheduled an urgent callback for you. "
+                        f"Thank you for reaching out."
+                    )
                 call.full_transcript += f"[SYSTEM] No agent available. Urgent follow-up ticket {ticket.ticket_number} created.\n"
                 db.commit()
 
@@ -367,6 +401,17 @@ class VoiceService:
 
         telephony = get_telephony_adapter()
         telephony.hangup_call(call.call_sid, outcome=call.outcome)
+
+        # Record UsageEvent and update ai_minutes_used
+        billable_mins = max(1, int(((call.duration_seconds or 5) + 59) // 60))
+        UsageService.record_usage(
+            db=db,
+            organisation_id=organisation_id,
+            channel="voice",
+            quantity=billable_mins,
+            unit="minutes",
+            reference_id=call.id
+        )
 
         db.commit()
         db.refresh(call)

@@ -63,3 +63,9 @@ class User(Base, TimestampMixin):
         if self.role == UserRole.PLATFORM_OWNER.value:
             return "Global Platform"
         return None
+
+    @property
+    def created_by(self) -> str:
+        if self.role == UserRole.PLATFORM_OWNER.value:
+            return "System"
+        return "Platform Owner"

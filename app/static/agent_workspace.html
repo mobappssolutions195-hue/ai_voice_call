@@ -593,11 +593,11 @@
       <!-- Column 1: Live Unified Queue -->
       <div class="column-panel">
         <div class="panel-head">
-          <h3><span>📥</span> Live Queue <span id="queueBadge" style="font-size: 11px; background: #1e3a8a; padding: 2px 7px; border-radius: 10px;">0</span></h3>
+          <h3 id="queuePanelTitle"><span>📥</span> Live Queue <span id="queueBadge" style="font-size: 11px; background: #1e3a8a; padding: 2px 7px; border-radius: 10px;">0</span></h3>
           <button class="btn-save" style="padding: 4px 8px; font-size: 11px;" onclick="loadQueue()">Refresh</button>
         </div>
         <div style="padding: 10px 12px; background: rgba(30, 41, 59, 0.4); border-bottom: 1px solid var(--border);">
-          <button class="btn-save" style="width: 100%; background: linear-gradient(135deg, #2563eb, #7c3aed); padding: 7px; font-size: 11px; font-weight: 600;" onclick="simulateInboundEscalation()">
+          <button id="btnSimulateInbound" class="btn-save" style="width: 100%; background: linear-gradient(135deg, #2563eb, #7c3aed); padding: 7px; font-size: 11px; font-weight: 600;" onclick="simulateInboundEscalation()">
             ⚡ Simulate Inbound Call (Auto-Creates Ticket)
           </button>
         </div>
@@ -923,6 +923,7 @@
       const storedToken = sessionStorage.getItem('access_token');
       if (storedToken) {
         activeToken = storedToken;
+        loadWorkspaceConfig();
         loadDepartments();
         loadQueue();
         connectWebSocket();
@@ -940,11 +941,40 @@
         ]);
 
         activeToken = sessionStorage.getItem('access_token') || tokens.bank || tokens.clinic || "";
+        loadWorkspaceConfig();
         loadDepartments();
         loadQueue();
         connectWebSocket();
       } catch (e) {
         console.error("Auth init error:", e);
+      }
+    }
+
+    async function loadWorkspaceConfig() {
+      if (!activeToken) return;
+      try {
+        const res = await fetch('/api/v1/workspace/config', {
+          headers: { 'Authorization': `Bearer ${activeToken}` }
+        });
+        if (res.ok) {
+          const cfg = await res.json();
+          applyRoleBasedScreen(cfg);
+        }
+      } catch (e) {}
+    }
+
+    function applyRoleBasedScreen(cfg) {
+      const isVoice = cfg.voice_enabled;
+      const isChat = cfg.chat_enabled || cfg.whatsapp_enabled;
+      const simBtn = document.getElementById('btnSimulateInbound');
+      const queueTitle = document.getElementById('queuePanelTitle');
+
+      if (isVoice && !isChat) {
+        if (queueTitle) queueTitle.innerHTML = '<span>📞</span> Voice Call Queue <span id="queueBadge" style="font-size: 11px; background: #1e3a8a; padding: 2px 7px; border-radius: 10px;">0</span>';
+        if (simBtn) simBtn.style.display = 'block';
+      } else if (!isVoice && isChat) {
+        if (queueTitle) queueTitle.innerHTML = '<span>💬</span> Chat &amp; Messaging Inbox <span id="queueBadge" style="font-size: 11px; background: #1e3a8a; padding: 2px 7px; border-radius: 10px;">0</span>';
+        if (simBtn) simBtn.style.display = 'none';
       }
     }
 

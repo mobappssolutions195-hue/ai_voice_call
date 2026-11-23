@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from app.core.database import get_db
@@ -15,7 +15,7 @@ from app.schemas.user import (
 )
 from app.services.auth_service import AuthService
 from app.core.exceptions import AuthenticationFailedException, TenantAccessDeniedException
-from fastapi import HTTPException
+from app.core.rate_limiter import login_rate_limiter
 
 router = APIRouter()
 
@@ -59,11 +59,18 @@ async def login(
         except Exception:
             pass
 
+    from fastapi import HTTPException
+
+    rate_limit_key = (username or "").lower().strip()
+    login_rate_limiter.check_lockout(rate_limit_key)
+
     if not username or not password:
+        login_rate_limiter.record_failure(rate_limit_key)
         raise AuthenticationFailedException("Invalid email or password")
 
     user = AuthService.authenticate_user(db, username, password)
     if not user:
+        login_rate_limiter.record_failure(rate_limit_key)
         raise AuthenticationFailedException("Invalid email or password")
 
     if not user.is_active:
@@ -106,6 +113,9 @@ async def login(
         org = db.query(Organisation).filter(Organisation.id == user.organisation_id).first()
         if org and (not org.is_active or org.status == OrganisationStatus.SUSPENDED.value):
             raise TenantAccessDeniedException(f"Organisation '{org.name}' is suspended. Access blocked.")
+
+    # Authentication succeeded - clear failed attempts
+    login_rate_limiter.record_success(rate_limit_key)
 
     access_token = create_access_token(
         subject=user.id,
@@ -164,6 +174,27 @@ def invite_user(
     current_tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db)
 ):
-    """Invites and creates an agent or supervisor within the current tenant organization."""
-    user = AuthService.invite_user(db, invite_in, organisation_id=current_tenant.id)
+    """
+    Invites and creates a staff user.
+    Only platform_owner may create platform_owner or org_admin.
+    org_admin may create only supervisor and agent in their own organisation (403 otherwise).
+    """
+    target_role = invite_in.role.value if hasattr(invite_in.role, 'value') else str(invite_in.role)
+
+    if current_user.role != UserRole.PLATFORM_OWNER.value:
+        # Org Admins can only create supervisors or agents
+        if target_role not in [UserRole.SUPERVISOR.value, UserRole.AGENT.value]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Org Admins may only create Supervisors or Agents in their own organisation."
+            )
+        target_org_id = current_tenant.id
+    else:
+        # Platform Owner
+        if target_role == UserRole.PLATFORM_OWNER.value:
+            target_org_id = None
+        else:
+            target_org_id = current_tenant.id if current_tenant else getattr(invite_in, "organisation_id", None)
+
+    user = AuthService.invite_user(db, invite_in, organisation_id=target_org_id)
     return UserResponse.model_validate(user)
