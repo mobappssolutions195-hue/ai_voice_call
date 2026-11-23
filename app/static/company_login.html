@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Company Login | AI Call Centre</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --card-bg: #111827;
+      --card-border: #1f293d;
+      --input-bg: #0d131f;
+      --input-border: #2d3b55;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-focus: rgba(37,99,235,0.35);
+      --danger: #ef4444;
+      --danger-bg: rgba(239,68,68,0.12);
+      --danger-border: rgba(239,68,68,0.4);
+      --warning: #f59e0b;
+      --warning-bg: rgba(245,158,11,0.12);
+      --warning-border: rgba(245,158,11,0.4);
+    }
+    *{box-sizing:border-box;margin:0;padding:0;font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;}
+    body{background:radial-gradient(circle at 50% 0%,#172554 0%,#090d16 65%);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+    .login-container{width:100%;max-width:460px;animation:fadeIn 0.3s ease-out;}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .back-link{display:inline-flex;align-items:center;gap:6px;color:#94a3b8;font-size:12px;text-decoration:none;margin-bottom:20px;padding:5px 10px;border-radius:6px;border:1px solid #1f293d;transition:all 0.15s;}
+    .back-link:hover{color:#fff;border-color:#3b4b6b;}
+    .brand-header{text-align:center;margin-bottom:28px;}
+    .brand-logo-wrap{display:flex;justify-content:center;margin-bottom:14px;}
+    .brand-logo-img{width:56px;height:56px;border-radius:14px;object-fit:contain;}
+    .brand-logo-default{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;background:linear-gradient(135deg,var(--primary) 0%,#7c3aed 100%);border-radius:14px;font-size:28px;box-shadow:0 8px 24px rgba(37,99,235,0.35);}
+    .brand-title{font-size:22px;font-weight:700;letter-spacing:-0.5px;color:#fff;margin-bottom:6px;}
+    .brand-subtitle{font-size:13px;color:var(--text-muted);}
+    .auth-card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:16px;padding:32px;box-shadow:0 20px 40px rgba(0,0,0,0.55),0 0 0 1px rgba(255,255,255,0.04) inset;}
+    .alert-banner{display:none;padding:12px 14px;border-radius:10px;margin-bottom:20px;font-size:13px;line-height:1.45;align-items:flex-start;gap:10px;}
+    .alert-banner.error{display:flex;background:var(--danger-bg);border:1px solid var(--danger-border);color:#fca5a5;}
+    .alert-banner.warning{display:flex;background:var(--warning-bg);border:1px solid var(--warning-border);color:#fcd34d;}
+    .alert-icon{font-size:16px;flex-shrink:0;margin-top:1px;}
+    .form-group{margin-bottom:18px;}
+    .form-label{display:block;font-size:13px;font-weight:500;color:#cbd5e1;margin-bottom:8px;}
+    .input-wrapper{position:relative;display:flex;align-items:center;}
+    .form-control{width:100%;background:var(--input-bg);border:1px solid var(--input-border);border-radius:10px;padding:12px 14px;font-size:14px;color:#fff;transition:all 0.2s;outline:none;}
+    .form-control:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-focus);}
+    .form-control::placeholder{color:#64748b;}
+    .password-toggle-btn{position:absolute;right:12px;background:transparent;border:none;color:#94a3b8;cursor:pointer;font-size:14px;padding:4px;display:flex;align-items:center;transition:color 0.15s;}
+    .password-toggle-btn:hover{color:#fff;}
+    .btn-submit{width:100%;background:linear-gradient(135deg,var(--primary),var(--primary-hover));color:#fff;border:none;border-radius:10px;padding:13px 18px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;transition:all 0.2s;box-shadow:0 4px 14px rgba(37,99,235,0.4);margin-top:8px;}
+    .btn-submit:hover:not(:disabled){filter:brightness(1.1);transform:translateY(-1px);}
+    .btn-submit:disabled{opacity:0.65;cursor:not-allowed;}
+    .spinner{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.8s linear infinite;}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .demo-accounts-box{margin-top:24px;padding-top:20px;border-top:1px solid var(--card-border);}
+    .demo-box-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+    .demo-box-title{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:#94a3b8;}
+    .demo-hint{font-size:11px;color:#64748b;}
+    .demo-accounts-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .demo-btn{background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;text-align:left;cursor:pointer;transition:all 0.15s;display:flex;flex-direction:column;gap:4px;}
+    .demo-btn:hover{background:#1e293b;border-color:var(--primary);transform:translateY(-1px);}
+    .demo-btn-top{display:flex;align-items:center;justify-content:space-between;}
+    .demo-role-badge{font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:0.3px;}
+    .badge-admin{background:rgba(59,130,246,0.2);color:#93c5fd;border:1px solid rgba(59,130,246,0.3);}
+    .badge-supervisor{background:rgba(245,158,11,0.2);color:#fcd34d;border:1px solid rgba(245,158,11,0.3);}
+    .badge-agent{background:rgba(16,185,129,0.2);color:#6ee7b7;border:1px solid rgba(16,185,129,0.3);}
+    .demo-user-name{font-size:12px;font-weight:600;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .demo-user-sub{font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .login-footer{text-align:center;margin-top:20px;font-size:12px;color:#64748b;}
+    /* Loading skeleton for logo */
+    .logo-skeleton{width:56px;height:56px;border-radius:14px;background:linear-gradient(90deg,#1e293b 25%,#2d3b55 50%,#1e293b 75%);background-size:200% 100%;animation:shimmer 1.2s infinite;}
+    @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+    .not-found-state{text-align:center;padding:40px 24px;}
+    .not-found-state h2{font-size:20px;font-weight:700;color:#fff;margin-bottom:8px;}
+    .not-found-state p{font-size:14px;color:#94a3b8;margin-bottom:20px;}
+    .not-found-state a{display:inline-block;padding:10px 20px;background:#1e293b;border:1px solid #334155;border-radius:8px;color:#94a3b8;font-size:13px;text-decoration:none;transition:all 0.15s;}
+    .not-found-state a:hover{color:#fff;border-color:#475569;}
+  </style>
+</head>
+<body>
+  <div class="login-container" id="loginContainer">
+    <a href="/login" class="back-link">← Back to Login Portal</a>
+
+    <!-- Brand Header (populated by JS from branding API) -->
+    <div class="brand-header">
+      <div class="brand-logo-wrap">
+        <div class="logo-skeleton" id="logoSkeleton"></div>
+        <div id="brandLogoContainer" style="display:none;"></div>
+      </div>
+      <h1 class="brand-title" id="brandTitle">Loading...</h1>
+      <p class="brand-subtitle" id="brandSubtitle">Secure Employee Login</p>
+    </div>
+
+    <!-- Auth Card -->
+    <div class="auth-card" id="authCard" style="display:none;">
+      <div id="alertBanner" class="alert-banner">
+        <span class="alert-icon" id="alertIcon">⚠️</span>
+        <div id="alertMsg"></div>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label class="form-label" for="emailInput">Work Email Address</label>
+          <div class="input-wrapper">
+            <input type="email" id="emailInput" class="form-control"
+              required autocomplete="email" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="passwordInput">Password</label>
+          <div class="input-wrapper">
+            <input type="password" id="passwordInput" class="form-control"
+              placeholder="Enter your password" required autocomplete="current-password" />
+            <button type="button" id="togglePasswordBtn" class="password-toggle-btn"
+              onclick="togglePasswordVisibility()" title="Show/Hide password">👁️</button>
+          </div>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn-submit">
+          <span class="spinner" id="btnSpinner"></span>
+          <span id="btnText">Sign In</span>
+        </button>
+      </form>
+
+      <!-- Demo Accounts Box: company accounts only -->
+      <div class="demo-accounts-box" id="demoBox" style="display:none;">
+        <div class="demo-box-header">
+          <span class="demo-box-title">⚡ Seeded Demo Accounts</span>
+          <span class="demo-hint">Click to Auto-Fill &amp; Sign In</span>
+        </div>
+        <div class="demo-accounts-grid" id="demoGrid"></div>
+      </div>
+    </div>
+
+    <!-- Forced Password Change Card (Triggered on First Login) -->
+    <div class="auth-card" id="changePasswordCard" style="display:none; animation:fadeIn 0.25s ease-out;">
+      <div style="text-align:center; margin-bottom:18px;">
+        <div style="font-size:36px; margin-bottom:6px;">🔐</div>
+        <h2 style="font-size:18px; font-weight:700; color:#fff; margin-bottom:4px;">Set Your New Password</h2>
+        <p style="font-size:12px; color:#94a3b8;">Welcome! You must replace your temporary password before accessing your workspace.</p>
+      </div>
+
+      <div id="cpAlertBanner" class="alert-banner" style="display:none;">
+        <span class="alert-icon">⚠️</span>
+        <div id="cpAlertMsg"></div>
+      </div>
+
+      <form id="changePasswordForm" onsubmit="handleForcedPasswordChange(event)">
+        <div class="form-group">
+          <label class="form-label" for="cpCurrentPassword">Current Temporary Password</label>
+          <input type="password" id="cpCurrentPassword" class="form-control" required autocomplete="current-password" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cpNewPassword">New Password (min 6 characters)</label>
+          <input type="password" id="cpNewPassword" class="form-control" required minlength="6" placeholder="Choose a secure password" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="cpConfirmPassword">Confirm New Password</label>
+          <input type="password" id="cpConfirmPassword" class="form-control" required minlength="6" placeholder="Repeat new password" />
+        </div>
+
+        <button type="submit" id="cpSubmitBtn" class="btn-submit" style="background:linear-gradient(135deg,#10b981,#059669);">
+          <span id="cpBtnText">Update Password &amp; Enter Portal →</span>
+        </button>
+      </form>
+    </div>
+
+    <div class="login-footer">
+      <span>Protected by RBAC Multi-Tenant JWT Isolation</span>
+    </div>
+  </div>
+
+  <script>
+    // Extract org slug from URL path /c/{slug}/login
+    const pathParts = window.location.pathname.split('/');
+    const ORG_SLUG = pathParts[2] || '';
+    const LOGIN_URL = `/c/${ORG_SLUG}/login`;
+    sessionStorage.setItem('login_url', LOGIN_URL);
+
+    // Seed demo accounts per org slug (only shown for known demo orgs)
+    const DEMO_ACCOUNTS = {
+      'meridian-bank': [
+        { label: 'Bank Admin',      badge: 'badge-admin',      name: 'Bank Admin',       email: 'admin@meridianbank.com',         pass: 'AdminPass123!' },
+        { label: 'Bank Supervisor', badge: 'badge-supervisor', name: 'Bank Supervisor',  email: 'supervisor@meridianbank.com',    pass: 'SuperPass123!' },
+        { label: 'Bank Agent 1',    badge: 'badge-agent',      name: 'Bank Agent',       email: 'agent.john@meridianbank.com',    pass: 'AgentPass123!' },
+        { label: 'Bank Agent 2',    badge: 'badge-agent',      name: 'Bank Agent 2',     email: 'agent.lisa@meridianbank.com',    pass: 'AgentPass123!' },
+      ],
+      'healthfirst-clinic': [
+        { label: 'Clinic Admin',       badge: 'badge-admin',      name: 'Clinic Admin',      email: 'admin@healthfirst.com',          pass: 'AdminPass123!' },
+        { label: 'Clinic Supervisor',  badge: 'badge-supervisor', name: 'Clinic Supervisor', email: 'supervisor@healthfirst.com',     pass: 'SuperPass123!' },
+        { label: 'Clinic Agent 1',     badge: 'badge-agent',      name: 'Clinic Agent',      email: 'agent.sarah@healthfirst.com',    pass: 'AgentPass123!' },
+        { label: 'Clinic Agent 2',     badge: 'badge-agent',      name: 'Clinic Agent 2',    email: 'agent.david@healthfirst.com',    pass: 'AgentPass123!' },
+      ]
+    };
+
+    async function loadBranding() {
+      try {
+        const res = await fetch(`/api/v1/public/organisations/${ORG_SLUG}/branding`);
+        if (!res.ok) {
+          // 404 → show not found
+          showNotFound();
+          return;
+        }
+        const branding = await res.json();
+
+        // Apply primary colour to CSS variable if present
+        if (branding.primary_color) {
+          document.documentElement.style.setProperty('--primary', branding.primary_color);
+          document.documentElement.style.setProperty('--primary-hover', branding.primary_color);
+          document.documentElement.style.setProperty('--primary-focus', branding.primary_color + '55');
+        }
+
+        // Logo
+        const logoWrap = document.getElementById('brandLogoContainer');
+        const skeleton = document.getElementById('logoSkeleton');
+        if (branding.logo_url) {
+          logoWrap.innerHTML = `<img src="${branding.logo_url}" alt="${branding.name} logo" class="brand-logo-img" onerror="this.style.display='none';document.getElementById('brandLogoFallback').style.display='inline-flex';">
+            <span id="brandLogoFallback" class="brand-logo-default" style="display:none;">🏢</span>`;
+        } else {
+          logoWrap.innerHTML = `<span class="brand-logo-default">🏢</span>`;
+        }
+        skeleton.style.display = 'none';
+        logoWrap.style.display = 'block';
+
+        // Title
+        document.getElementById('brandTitle').textContent = branding.name;
+        document.getElementById('brandSubtitle').textContent = 'Secure Employee Login Portal';
+        document.title = `${branding.name} Login | AI Call Centre`;
+
+        // Update placeholder
+        document.getElementById('emailInput').placeholder = `Your ${branding.name} work email`;
+        document.getElementById('btnText').textContent = `Sign In to ${branding.name}`;
+
+        // Show card
+        document.getElementById('authCard').style.display = 'block';
+
+        // Show demo accounts if available
+        const demos = DEMO_ACCOUNTS[ORG_SLUG];
+        if (demos && demos.length) {
+          const grid = document.getElementById('demoGrid');
+          grid.innerHTML = demos.map((a, i) => `
+            <button type="button" class="demo-btn" onclick="selectDemo(${i})">
+              <div class="demo-btn-top">
+                <span class="demo-user-name">${a.name}</span>
+                <span class="demo-role-badge ${a.badge}">${a.label.split(' ').pop()}</span>
+              </div>
+              <span class="demo-user-sub">${a.email}</span>
+            </button>
+          `).join('');
+          document.getElementById('demoBox').style.display = 'block';
+        }
+
+        // Handle query params
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('error') === 'session_expired') {
+          showAlert("Your session has expired. Please sign in again.", "warning");
+        } else if (params.get('error') === 'unauthorized') {
+          showAlert("You must sign in to access that page.", "warning");
+        }
+
+      } catch (err) {
+        showNotFound();
+      }
+    }
+
+    function showNotFound() {
+      document.getElementById('loginContainer').innerHTML = `
+        <a href="/login" class="back-link">← Back to Login Portal</a>
+        <div class="auth-card">
+          <div class="not-found-state">
+            <div style="font-size:48px;margin-bottom:16px;">🔍</div>
+            <h2>Company Not Found</h2>
+            <p>The company code "<strong>${ORG_SLUG}</strong>" does not exist or is unavailable.<br>Please check your link and try again.</p>
+            <a href="/login">← Return to Login Portal</a>
+          </div>
+        </div>
+      `;
+      // Set page to 404 semantically via meta (can't change HTTP status from client)
+      document.title = '404 – Company Not Found | AI Call Centre';
+    }
+
+    const demosForSlug = DEMO_ACCOUNTS[ORG_SLUG] || [];
+    function selectDemo(i) {
+      const a = demosForSlug[i];
+      if (!a) return;
+      document.getElementById('emailInput').value = a.email;
+      document.getElementById('passwordInput').value = a.pass;
+      hideAlert();
+      handleLogin(new Event('submit'));
+    }
+
+    function togglePasswordVisibility() {
+      const p = document.getElementById('passwordInput');
+      const b = document.getElementById('togglePasswordBtn');
+      p.type = p.type === 'password' ? 'text' : 'password';
+      b.textContent = p.type === 'password' ? '👁️' : '🔒';
+    }
+
+    function showAlert(msg, type = 'error') {
+      const banner = document.getElementById('alertBanner');
+      const icon = document.getElementById('alertIcon');
+      const text = document.getElementById('alertMsg');
+      banner.className = `alert-banner ${type}`;
+      icon.textContent = type === 'warning' ? '⚠️' : '🚫';
+      text.textContent = msg;
+    }
+
+    function hideAlert() {
+      const b = document.getElementById('alertBanner');
+      if (b) b.className = 'alert-banner';
+    }
+
+    function setLoading(on) {
+      const btn = document.getElementById('submitBtn');
+      const spinner = document.getElementById('btnSpinner');
+      const text = document.getElementById('btnText');
+      if (!btn) return;
+      btn.disabled = on;
+      spinner.style.display = on ? 'inline-block' : 'none';
+    }
+
+    async function handleLogin(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      hideAlert();
+
+      const email = document.getElementById('emailInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+
+      if (!email || !password) { showAlert("Please enter both email and password."); return; }
+      setLoading(true);
+
+      try {
+        const body = new URLSearchParams();
+        body.append('username', email);
+        body.append('password', password);
+        body.append('org_slug', ORG_SLUG);  // Enforce org check
+
+        const res = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body
+        });
+
+        if (!res.ok) {
+          let detail = 'Authentication failed.';
+          try { const d = await res.json(); detail = d.detail || detail; } catch (_) {}
+          if (res.status === 401) {
+            showAlert("Invalid email or password.");
+          } else if (res.status === 403) {
+            showAlert(detail || "This account is unavailable.");
+          } else {
+            showAlert(detail);
+          }
+          setLoading(false);
+          return;
+        }
+
+        const data = await res.json();
+        const token = data.access_token;
+        sessionStorage.setItem('access_token', token);
+        sessionStorage.setItem('token', token);
+        sessionStorage.setItem('login_url', LOGIN_URL);
+
+        let userProfile = data.user;
+        try {
+          const meRes = await fetch('/api/v1/auth/me', { headers: { 'Authorization': `Bearer ${token}` } });
+          if (meRes.ok) userProfile = await meRes.json();
+        } catch (_) {}
+
+        sessionStorage.setItem('user', JSON.stringify(userProfile));
+        sessionStorage.setItem('user_role', userProfile.role);
+        sessionStorage.setItem('user_name', userProfile.full_name);
+        sessionStorage.setItem('user_org', userProfile.organisation_name || 'Organisation');
+        sessionStorage.setItem('user_org_id', userProfile.organisation_id || '');
+
+        const role = userProfile.role;
+        let target = '/agent-workspace';
+        if (role === 'org_admin') target = '/reports';
+        else if (role === 'supervisor') target = '/agent-workspace?view=supervisor';
+
+        // Check forced password change requirement
+        if (userProfile.must_change_password) {
+          setLoading(false);
+          document.getElementById('authCard').style.display = 'none';
+          document.getElementById('cpCurrentPassword').value = password;
+          document.getElementById('changePasswordCard').style.display = 'block';
+          window._pendingRedirectTarget = target;
+          return;
+        }
+
+        window.location.href = target;
+      } catch (err) {
+        showAlert("An unexpected error occurred. Please try again.");
+        setLoading(false);
+      }
+    }
+
+    async function handleForcedPasswordChange(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const cpAlert = document.getElementById('cpAlertBanner');
+      const cpMsg = document.getElementById('cpAlertMsg');
+      cpAlert.style.display = 'none';
+
+      const currentPass = document.getElementById('cpCurrentPassword').value;
+      const newPass = document.getElementById('cpNewPassword').value;
+      const confirmPass = document.getElementById('cpConfirmPassword').value;
+
+      if (!newPass || newPass.length < 6) {
+        cpMsg.textContent = "New password must be at least 6 characters long.";
+        cpAlert.style.display = 'flex';
+        return;
+      }
+
+      if (newPass !== confirmPass) {
+        cpMsg.textContent = "New passwords do not match. Please verify.";
+        cpAlert.style.display = 'flex';
+        return;
+      }
+
+      if (newPass === currentPass) {
+        cpMsg.textContent = "New password must be different from current password.";
+        cpAlert.style.display = 'flex';
+        return;
+      }
+
+      const token = sessionStorage.getItem('access_token');
+      const btn = document.getElementById('cpSubmitBtn');
+      btn.disabled = true;
+      document.getElementById('cpBtnText').textContent = "Updating Password...";
+
+      try {
+        const res = await fetch('/api/v1/auth/change-password', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            current_password: currentPass,
+            new_password: newPass
+          })
+        });
+
+        if (!res.ok) {
+          btn.disabled = false;
+          document.getElementById('cpBtnText').textContent = "Update Password & Enter Portal →";
+          let detail = "Could not update password.";
+          try {
+            const err = await res.json();
+            detail = err.detail || detail;
+          } catch (_) {}
+          cpMsg.textContent = detail;
+          cpAlert.style.display = 'flex';
+          return;
+        }
+
+        const updatedUser = await res.json();
+        updatedUser.must_change_password = false;
+        sessionStorage.setItem('user', JSON.stringify(updatedUser));
+
+        document.getElementById('cpBtnText').textContent = "✓ Password Updated! Redirecting...";
+        setTimeout(() => {
+          window.location.href = window._pendingRedirectTarget || '/reports';
+        }, 500);
+
+      } catch (err) {
+        btn.disabled = false;
+        document.getElementById('cpBtnText').textContent = "Update Password & Enter Portal →";
+        cpMsg.textContent = "Network error: " + err.message;
+        cpAlert.style.display = 'flex';
+      }
+    }
+
+    // Load branding on page ready
+    loadBranding();
+  </script>
+</body>
+</html>
+

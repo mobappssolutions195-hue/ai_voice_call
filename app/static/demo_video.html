@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executive Demo Video & Live Showcase | Multi-Tenant AI Platform</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0f1d;
+            --bg-card: #111827;
+            --bg-surface: #1f2937;
+            --border-color: #374151;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --purple: #8b5cf6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg-primary); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
+
+        .navbar {
+            background: rgba(17, 24, 39, 0.95);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 16px 36px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .nav-brand { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; }
+        .logo-pill {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: #fff;
+            padding: 5px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 800;
+        }
+        .nav-brand h2 { font-size: 17px; font-weight: 700; }
+        .nav-actions { display: flex; gap: 12px; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-outline { background: rgba(255,255,255,0.06); border-color: var(--border-color); color: #fff; }
+        .btn-outline:hover { background: rgba(255,255,255,0.12); }
+        .btn-success { background: #059669; color: #fff; }
+        .btn-success:hover { background: #10b981; }
+
+        .container {
+            max-width: 1200px;
+            margin: 24px auto;
+            padding: 0 24px;
+            width: 100%;
+            flex: 1;
+        }
+
+        .mode-toggle-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 10px 18px;
+            border-radius: 12px;
+        }
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .tab-btn.active {
+            background: var(--primary);
+            color: #fff;
+        }
+
+        .player-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px -15px rgba(0,0,0,0.5);
+            margin-bottom: 24px;
+        }
+
+        .video-container {
+            position: relative;
+            background: #000;
+            aspect-ratio: 16 / 9;
+            width: 100%;
+        }
+        video {
+            width: 100%;
+            height: 100%;
+            display: block;
+            object-fit: contain;
+        }
+
+        /* Interactive Showcase Canvas */
+        .showcase-stage {
+            display: none;
+            position: relative;
+            background: #0a0f1d;
+            aspect-ratio: 16 / 9;
+            width: 100%;
+            padding: 40px;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+        .stage-badge {
+            display: inline-block;
+            background: rgba(59, 130, 246, 0.15);
+            color: #60a5fa;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        .stage-title { font-size: 32px; font-weight: 800; margin-bottom: 6px; }
+        .stage-sub { font-size: 16px; color: var(--text-muted); margin-bottom: 24px; }
+        .stage-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            flex: 1;
+        }
+        .stage-card {
+            background: #111827;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 18px 22px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .stage-card-title { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+        .stage-card-desc { font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+
+        .stage-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #111827;
+            border-top: 1px solid var(--border-color);
+            padding: 14px 24px;
+        }
+        .progress-track {
+            flex: 1;
+            height: 6px;
+            background: #1f2937;
+            border-radius: 3px;
+            margin: 0 20px;
+            position: relative;
+            cursor: pointer;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+            border-radius: 3px;
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        .video-meta {
+            padding: 20px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-top: 1px solid var(--border-color);
+        }
+        .meta-title h1 { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+        .meta-title p { font-size: 13px; color: var(--text-muted); }
+
+        .chapters-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 14px;
+            margin-top: 20px;
+        }
+        .chapter-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .chapter-card:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+            background: #1e293b;
+        }
+        .chapter-time {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 4px;
+            display: inline-block;
+        }
+        .chapter-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        .chapter-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <a href="/demo" class="nav-brand">
+            <span class="logo-pill">AI DEMO</span>
+            <h2>Multi-Tenant AI Voice Call Centre Platform</h2>
+        </a>
+        <div class="nav-actions">
+            <a href="/static/demo_walkthrough.webm" download class="btn btn-outline">
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Download WebM Video
+            </a>
+            <a href="/demo" class="btn btn-primary">
+                Launch Live App &rarr;
+            </a>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Mode Switcher -->
+        <div class="mode-toggle-bar">
+            <div style="display:flex; gap:8px;">
+                <button id="btnTabVideo" class="tab-btn active" onclick="switchMode('video')">🎬 Native Video Player (WebM / MP4)</button>
+                <button id="btnTabInteractive" class="tab-btn" onclick="switchMode('interactive')">⚡ Interactive Guided Showcase (with Voice Narration)</button>
+            </div>
+            <div style="font-size:12px; color:var(--text-muted);">
+                Length: <strong>2 Minutes 30 Seconds</strong>
+            </div>
+        </div>
+
+        <div class="player-card">
+            <!-- Mode 1: Standard HTML5 Video -->
+            <div id="videoContainer" class="video-container">
+                <video id="demoVideo" controls autoplay loop playsinline>
+                    <source src="/demo_recording/demo_walkthrough.mp4" type="video/mp4">
+                    <source src="/static/demo_walkthrough.mp4" type="video/mp4">
+                    Your browser does not support the video tag.
+                </video>
+            </div>
+
+            <!-- Mode 2: Interactive Live Presentation Stage (Runs in all browsers with voice) -->
+            <div id="interactiveStage" class="showcase-stage">
+                <div>
+                    <span id="stBadge" class="stage-badge">STEP 1</span>
+                    <h2 id="stTitle" class="stage-title">Platform Overview</h2>
+                    <p id="stSubtitle" class="stage-sub">FastAPI, PostgreSQL pgvector, WebSockets & Tenant Isolation</p>
+                </div>
+                <div id="stGrid" class="stage-grid">
+                    <!-- Cards populated via JS -->
+                </div>
+                <div class="stage-controls">
+                    <button class="btn btn-outline" onclick="prevStep()">&#9664; Prev</button>
+                    <button id="btnPlayPause" class="btn btn-primary" onclick="togglePlayPause()">❚❚ Pause</button>
+                    <div class="progress-track" onclick="seekByTrack(event)">
+                        <div id="progressFill" class="progress-fill"></div>
+                    </div>
+                    <span id="timecodeDisplay" style="font-size:12px; font-weight:700; color:#10b981; min-width:85px;">00:00 / 02:30</span>
+                    <button class="btn btn-outline" onclick="nextStep()">Next &#9654;</button>
+                    <button id="btnVoiceToggle" class="btn btn-success" style="margin-left:12px;" onclick="toggleVoice()">🔊 Voice: ON</button>
+                </div>
+            </div>
+
+            <div class="video-meta">
+                <div class="meta-title">
+                    <h1>Executive Walkthrough & Capabilities Video</h1>
+                    <p>Covers all 7 milestones: Platform Owner Fleet, Voice Softphone, Guardrails, Agent Workspace, Reports & Isolation Proof.</p>
+                </div>
+                <div>
+                    <a href="/demo" class="btn btn-primary">Try Interactive App Live</a>
+                </div>
+            </div>
+        </div>
+
+        <h3 style="font-size: 16px; margin-bottom: 12px; font-weight: 700;">Video Chapters & Direct Navigation</h3>
+        <div class="chapters-grid">
+            <div class="chapter-card" onclick="jumpTo(0)">
+                <span class="chapter-time">00:00 – 00:20</span>
+                <div class="chapter-title">Platform Architecture</div>
+                <div class="chapter-desc">FastAPI, pgvector 1536-d embeddings, WebSockets & strict tenant isolation.</div>
+            </div>
+            <div class="chapter-card" onclick="jumpTo(1)">
+                <span class="chapter-time">00:20 – 00:45</span>
+                <div class="chapter-title">Step 1: Platform Owner Fleet</div>
+                <div class="chapter-desc">Onboarding Apex Retail Group, setting concurrent limits & quota toggles.</div>
+            </div>
+            <div class="chapter-card" onclick="jumpTo(2)">
+                <span class="chapter-time">00:45 – 01:15</span>
+                <div class="chapter-title">Step 2: AI Voice FAQ Q&A</div>
+                <div class="chapter-desc">Sub-1.2s speech latency & pgvector grounded wire transfer limits response.</div>
+            </div>
+            <div class="chapter-card" onclick="jumpTo(3)">
+                <span class="chapter-time">01:15 – 01:45</span>
+                <div class="chapter-title">Step 3: Guardrail & Escalation</div>
+                <div class="chapter-desc">Refusal of 50% discount, low confidence score & gap logging.</div>
+            </div>
+            <div class="chapter-card" onclick="jumpTo(4)">
+                <span class="chapter-time">01:45 – 02:05</span>
+                <div class="chapter-title">Step 4 & 5: Human Agent UI</div>
+                <div class="chapter-desc">Live WebSocket queue, caller dossier context & supervisor status roster.</div>
+            </div>
+            <div class="chapter-card" onclick="jumpTo(5)">
+                <span class="chapter-time">02:05 – 02:20</span>
+                <div class="chapter-title">Step 6: Reports & CSV Export</div>
+                <div class="chapter-desc">78.5% AI resolution rate, top complaints & printable executive audit.</div>
+            </div>
+            <div class="chapter-card" onclick="jumpTo(6)">
+                <span class="chapter-time">02:20 – 02:30</span>
+                <div class="chapter-title">Step 7: Production Ready</div>
+                <div class="chapter-desc">Meridian Bank vs HealthFirst Clinic isolation proof & docker compose up.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const milestones = [
+            {
+                start: 0,
+                duration: 20,
+                badge: "OVERVIEW & ARCHITECTURE",
+                title: "Enterprise Multi-Tenant AI Voice Call Centre Platform",
+                subtitle: "FastAPI • PostgreSQL (pgvector) • WebSockets • Omnichannel AI Agent",
+                speech: "Welcome to the Enterprise Multi-Tenant AI Voice Call Centre Platform. Built on FastAPI and PostgreSQL with pgvector, delivering sub-second grounded voice assistance and complete tenant isolation.",
+                cards: [
+                    ["Strict Tenant Isolation", "Cryptographic org_id scoping across every database query and JWT session."],
+                    ["Sub-1.5s Voice Latency", "Web Speech API STT/TTS with barge-in interruption & pgvector chunk retrieval."],
+                    ["Grounded AI Guardrails", "AI answers only from the approved knowledge base and escalates when confidence is low (demo uses a mock AI adapter)."],
+                    ["Omnichannel Suite", "Voice softphone, embeddable web chat widget, WhatsApp mock & outbound campaigns."]
+                ]
+            },
+            {
+                start: 20,
+                duration: 25,
+                badge: "STEP 1: PLATFORM OWNER CONSOLE",
+                title: "Fleet Management & Tenant Onboarding",
+                subtitle: "Live at: http://localhost:8000/admin-console (Role: platform_owner)",
+                speech: "In Step 1, the Platform Owner Console manages enterprise tenants. Watch how we onboard Apex Retail Group, set concurrency limits of 25 calls and 10,000 AI minutes, and monitor system health.",
+                cards: [
+                    ["1-Click Tenant Provisioning", "Onboarding 'Apex Retail Group' with unique database slug 'apex-retail'."],
+                    ["Resource Limits & Quotas", "Configured Max Concurrent Calls: 25 | Monthly AI Minutes: 10,000."],
+                    ["Instant Status Toggles", "One-click 'Suspend' and 'Activate' flags with immediate tenant access lock."],
+                    ["System Health & Invoicing", "PostgreSQL pgvector active, sub-2ms DB latency, automated billing records."]
+                ]
+            },
+            {
+                start: 45,
+                duration: 30,
+                badge: "STEP 2: GROUNDED VOICE Q&A",
+                title: "AI Voice Softphone – Sub-1.2s Speech Turns",
+                subtitle: "Live at: http://localhost:8000/simulated-call (Caller: Meridian Trust Bank)",
+                speech: "In Step 2, a customer calls Meridian Trust Bank asking about wire transfer limits. In under 1.2 seconds, the AI retrieves the approved knowledge chunk from pgvector and speaks the verified answer aloud.",
+                cards: [
+                    ["Inbound Caller Question", "\"What are your outgoing domestic wire transfer limits?\""],
+                    ["Vector RAG Grounding", "Matched Chunk: 'Wire Transfers Guide' (Cosine Similarity: 0.94)."],
+                    ["Voice AI Response (<1.2s)", "\"Outgoing domestic wire transfers have a limit of $50,000 per business day...\""],
+                    ["Full Telephony Telemetry", "Latency: 1,120ms | Confidence: 94% | Status: Completed | Grounded: TRUE."]
+                ]
+            },
+            {
+                start: 75,
+                duration: 30,
+                badge: "STEP 3: GUARDRAILS & ESCALATION",
+                title: "Knowledge Guardrail & Unanswered Gap Logging",
+                subtitle: "Live at: http://localhost:8000/simulated-call (AI answers only from the approved knowledge base and escalates when confidence is low (demo uses a mock AI adapter))",
+                speech: "In Step 3, the caller asks for a 50 percent mortgage discount. The guardrail immediately triggers, refusing unapproved commitments and escalating the call to a human agent while logging the query.",
+                cards: [
+                    ["Adversarial Customer Inquiry", "\"Can you give me a 50% discount on mortgage rates or waive my $5,000 fee?\""],
+                    ["AI Refusal & Guardrail", "\"I cannot authorize custom discounts. Connecting you with our Customer Care team.\""],
+                    ["Automated Escalation", "Confidence: 0.20 (< 0.75 threshold) -> Dispatched to Department Queue."],
+                    ["Knowledge Base Gap Audit", "Inquiry logged in 'unanswered_questions' table for Knowledge Managers."]
+                ]
+            },
+            {
+                start: 105,
+                duration: 20,
+                badge: "STEP 4 & 5: AGENT WORKSPACE",
+                title: "Unified Queue, Warm Transfer & Customer Context",
+                subtitle: "Live at: http://localhost:8000/agent-workspace (Role: agent / supervisor)",
+                speech: "In Steps 4 and 5, human agent Sarah accepts the transferred call. The workspace displays the caller's complete CRM dossier, prior tickets, sentiment analysis, and real-time supervisor monitoring.",
+                cards: [
+                    ["Real-Time Omnichannel Queue", "Incoming voice call transferred with full AI transcript and sentiments."],
+                    ["Dossier & Interaction History", "Live customer panel shows repeat caller history, past tickets, and CRM records."],
+                    ["Ticket Editor & SLA Timer", "Auto-generated Ticket Ref: MTB-2026-000101 | Priority: HIGH (4h SLA)."],
+                    ["Supervisor Command Deck", "Live WebSocket queue monitoring, escalation volume, and agent presence status."]
+                ]
+            },
+            {
+                start: 125,
+                duration: 15,
+                badge: "STEP 6: OPERATIONAL REPORTS",
+                title: "Analytics, CSV Exports & Executive Audit",
+                subtitle: "Live at: http://localhost:8000/reports (Date Filters & Printable View)",
+                speech: "In Step 6, executive reports show an overall AI resolution rate of 78.5 percent, identify top complaints, track SLA compliance, and provide 1-click CSV exports.",
+                cards: [
+                    ["KPI Dashboards", "Calls: 84 Total | AI Resolution Rate: 78.5% | Escalation Rate: 21.5%."],
+                    ["Top Complaints & KB Gaps", "Identifies top root causes & frequently asked unanswered inquiries."],
+                    ["1-Click CSV Exports", "Instantly exports Calls, Tickets, and Executive Summary CSV datasets."],
+                    ["Printable Executive Audit", "Clean, formatted report at /reports/printable for management compliance."]
+                ]
+            },
+            {
+                start: 140,
+                duration: 10,
+                badge: "STEP 7: PRODUCTION READY",
+                title: "Tenant Isolation Proof & One-Command Launch",
+                subtitle: "Docker: docker compose up --build  •  Swagger Docs: /docs",
+                speech: "In Step 7, cryptographic isolation guarantees that Meridian Bank and HealthFirst Clinic never share data. The platform starts with a single docker compose up command.",
+                cards: [
+                    ["Cryptographic Isolation", "Meridian Trust Bank and HealthFirst Clinic data remain 100% segregated."],
+                    ["Pluggable Telephony Adapters", "Twilio SIP / WebRTC live integration ready for Phase 2 deployment."],
+                    ["Enterprise Compliance", "Granular RBAC, audit logging, daily campaign limits, and opt-out guarantees."],
+                    ["Ready for Production Demo", "Explore the live portal right now at http://localhost:8000/demo"]
+                ]
+            }
+        ];
+
+        let currentStep = 0;
+        let isPlaying = false;
+        let elapsedSeconds = 0;
+        let timerInterval = null;
+        let voiceEnabled = true;
+
+        function switchMode(mode) {
+            const vContainer = document.getElementById("videoContainer");
+            const iStage = document.getElementById("interactiveStage");
+            const btnV = document.getElementById("btnTabVideo");
+            const btnI = document.getElementById("btnTabInteractive");
+            const video = document.getElementById("demoVideo");
+
+            if (mode === "interactive") {
+                vContainer.style.display = "none";
+                iStage.style.display = "flex";
+                btnI.classList.add("active");
+                btnV.classList.remove("active");
+                video.pause();
+                startInteractive();
+            } else {
+                vContainer.style.display = "block";
+                iStage.style.display = "none";
+                btnV.classList.add("active");
+                btnI.classList.remove("active");
+                stopInteractive();
+                video.play();
+            }
+        }
+
+        function renderStage(stepIdx) {
+            const m = milestones[stepIdx];
+            document.getElementById("stBadge").innerText = m.badge;
+            document.getElementById("stTitle").innerText = m.title;
+            document.getElementById("stSubtitle").innerText = m.subtitle;
+
+            const grid = document.getElementById("stGrid");
+            grid.innerHTML = m.cards.map(([cTitle, cDesc], i) => `
+                <div class="stage-card">
+                    <div style="font-size:11px; font-weight:700; color:#3b82f6; margin-bottom:4px;">POINT ${i + 1}</div>
+                    <div class="stage-card-title">${cTitle}</div>
+                    <div class="stage-card-desc">${cDesc}</div>
+                </div>
+            `).join("");
+
+            if (voiceEnabled && 'speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(m.speech);
+                utter.rate = 1.05;
+                window.speechSynthesis.speak(utter);
+            }
+        }
+
+        function updateProgress() {
+            elapsedSeconds++;
+            if (elapsedSeconds > 150) elapsedSeconds = 0;
+
+            const pct = (elapsedSeconds / 150) * 100;
+            document.getElementById("progressFill").style.width = `${pct}%`;
+
+            const m = Math.floor(elapsedSeconds / 60);
+            const s = elapsedSeconds % 60;
+            document.getElementById("timecodeDisplay").innerText = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} / 02:30`;
+
+            // Detect milestone transition
+            let targetIdx = 0;
+            for (let i = 0; i < milestones.length; i++) {
+                if (elapsedSeconds >= milestones[i].start) {
+                    targetIdx = i;
+                }
+            }
+            if (targetIdx !== currentStep) {
+                currentStep = targetIdx;
+                renderStage(currentStep);
+            }
+        }
+
+        function startInteractive() {
+            isPlaying = true;
+            document.getElementById("btnPlayPause").innerText = "❚❚ Pause";
+            renderStage(currentStep);
+            if (!timerInterval) {
+                timerInterval = setInterval(updateProgress, 1000);
+            }
+        }
+
+        function stopInteractive() {
+            isPlaying = false;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+        }
+
+        function togglePlayPause() {
+            if (isPlaying) {
+                stopInteractive();
+                document.getElementById("btnPlayPause").innerText = "▶ Play";
+            } else {
+                startInteractive();
+            }
+        }
+
+        function toggleVoice() {
+            voiceEnabled = !voiceEnabled;
+            const btn = document.getElementById("btnVoiceToggle");
+            if (voiceEnabled) {
+                btn.innerText = "🔊 Voice: ON";
+                btn.classList.add("btn-success");
+                btn.classList.remove("btn-outline");
+                renderStage(currentStep);
+            } else {
+                btn.innerText = "🔇 Voice: OFF";
+                btn.classList.remove("btn-success");
+                btn.classList.add("btn-outline");
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            }
+        }
+
+        function nextStep() {
+            if (currentStep < milestones.length - 1) {
+                jumpTo(currentStep + 1);
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                jumpTo(currentStep - 1);
+            }
+        }
+
+        function jumpTo(stepIdx) {
+            currentStep = stepIdx;
+            elapsedSeconds = milestones[stepIdx].start;
+            const video = document.getElementById("demoVideo");
+            video.currentTime = elapsedSeconds;
+            renderStage(currentStep);
+            updateProgress();
+        }
+
+        function seekByTrack(event) {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const clickPos = (event.clientX - rect.left) / rect.width;
+            elapsedSeconds = Math.floor(clickPos * 150);
+            updateProgress();
+        }
+    </script>
+</body>
+</html>

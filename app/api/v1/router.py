@@ -1,0 +1,35 @@
+from fastapi import APIRouter
+from app.api.v1.endpoints import (
+    auth,
+    public,
+    organisations,
+    departments,
+    users,
+    knowledge_base,
+    ai_agent,
+    tickets,
+    escalation,
+    chat,
+    voice_simulation,
+    campaigns,
+    reports,
+    admin_console,
+    agent_workspace,
+)
+
+api_router = APIRouter()
+api_router.include_router(auth.router, prefix="/auth", tags=["Authentication & RBAC"])
+api_router.include_router(public.router, prefix="/public", tags=["Public"])
+api_router.include_router(organisations.router, prefix="/organisations", tags=["Tenants Management"])
+api_router.include_router(departments.router, prefix="/departments", tags=["Departments Management"])
+api_router.include_router(users.router, prefix="/users", tags=["Users & Staff"])
+api_router.include_router(knowledge_base.router, prefix="/kb", tags=["Knowledge Base & Vector Grounding"])
+api_router.include_router(ai_agent.router, prefix="/ai", tags=["AI Voice & Chat Orchestrator"])
+api_router.include_router(tickets.router, prefix="/tickets", tags=["Ticketing & CRM Case Management"])
+api_router.include_router(escalation.router, prefix="/escalation", tags=["Human Escalation & Live Workspace"])
+api_router.include_router(chat.router, prefix="/chat", tags=["Web Chatbot & Embeddable Widget"])
+api_router.include_router(voice_simulation.router, prefix="/voice", tags=["Voice Simulation & Audio Turns"])
+api_router.include_router(campaigns.router, prefix="/campaigns", tags=["Outbound Campaigns"])
+api_router.include_router(reports.router, prefix="/reports", tags=["Reporting & Operational Analytics"])
+api_router.include_router(admin_console.router, prefix="/admin", tags=["Platform Owner Administration Console"])
+api_router.include_router(agent_workspace.router, prefix="/workspace", tags=["Agent Workspace & Supervisor Operations"])

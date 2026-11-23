@@ -1,0 +1,169 @@
+from fastapi import APIRouter, Depends, Request, status
+from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.orm import Session
+from app.core.database import get_db
+from app.core.security import create_access_token, verify_password, get_password_hash
+from app.core.dependencies import get_current_user, get_current_tenant, RequireRole
+from app.models.user import User, UserRole
+from app.models.organisation import Organisation, OrganisationStatus
+from app.schemas.user import (
+    LoginRequest,
+    TokenResponse,
+    UserResponse,
+    InviteUserRequest,
+    ChangePasswordRequest,
+)
+from app.services.auth_service import AuthService
+from app.core.exceptions import AuthenticationFailedException, TenantAccessDeniedException
+from fastapi import HTTPException
+
+router = APIRouter()
+
+
+@router.post("/login", response_model=TokenResponse)
+async def login(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    OAuth2 compatible token login supporting form-urlencoded and JSON payloads.
+
+    Optional extra fields:
+    - ``org_slug``: when set the user must belong to that organisation;
+      platform_owner is rejected; users of other orgs are rejected;
+      unknown / suspended org returns 403.
+    - ``portal``: when set to ``platform`` only platform_owner is allowed.
+    """
+    content_type = request.headers.get("content-type", "")
+    username = None
+    password = None
+    org_slug = None
+    portal = None
+
+    if "application/json" in content_type:
+        try:
+            body = await request.json()
+            username = body.get("username") or body.get("email")
+            password = body.get("password")
+            org_slug = body.get("org_slug")
+            portal = body.get("portal")
+        except Exception:
+            pass
+    else:
+        try:
+            form = await request.form()
+            username = form.get("username") or form.get("email")
+            password = form.get("password")
+            org_slug = form.get("org_slug")
+            portal = form.get("portal")
+        except Exception:
+            pass
+
+    if not username or not password:
+        raise AuthenticationFailedException("Invalid email or password")
+
+    user = AuthService.authenticate_user(db, username, password)
+    if not user:
+        raise AuthenticationFailedException("Invalid email or password")
+
+    if not user.is_active:
+        raise AuthenticationFailedException("User account is deactivated")
+
+    # ── portal=platform: only platform_owner may log in here ─────────────────
+    if portal == "platform":
+        if user.role != UserRole.PLATFORM_OWNER.value:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This portal is for Platform Owners only."
+            )
+
+    # ── org_slug check ────────────────────────────────────────────────────────
+    if org_slug:
+        # platform_owner is not allowed on a company portal
+        if user.role == UserRole.PLATFORM_OWNER.value:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Platform owners must use the platform login, not a company portal."
+            )
+
+        # Resolve the organisation from slug
+        org = db.query(Organisation).filter(Organisation.slug == org_slug).first()
+        if not org or not org.is_active or org.status == OrganisationStatus.SUSPENDED.value:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This account is unavailable."
+            )
+
+        # User must belong to this specific organisation
+        if user.organisation_id != org.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This account is unavailable."
+            )
+
+    # ── Suspended org check for all non-owner logins ──────────────────────────
+    if user.role != UserRole.PLATFORM_OWNER.value and user.organisation_id:
+        org = db.query(Organisation).filter(Organisation.id == user.organisation_id).first()
+        if org and (not org.is_active or org.status == OrganisationStatus.SUSPENDED.value):
+            raise TenantAccessDeniedException(f"Organisation '{org.name}' is suspended. Access blocked.")
+
+    access_token = create_access_token(
+        subject=user.id,
+        role=user.role,
+        organisation_id=user.organisation_id
+    )
+    return TokenResponse(
+        access_token=access_token,
+        token_type="bearer",
+        user=UserResponse.model_validate(user)
+    )
+
+
+@router.get("/me", response_model=UserResponse)
+def get_current_user_profile(
+    current_user: User = Depends(get_current_user)
+):
+    """Returns the authenticated user profile and assigned role."""
+    return UserResponse.model_validate(current_user)
+
+
+@router.post("/change-password", response_model=UserResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Allows an authenticated user to change their password and clears must_change_password flag."""
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect."
+        )
+    if len(payload.new_password) < 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be at least 6 characters long."
+        )
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from current password."
+        )
+
+    current_user.hashed_password = get_password_hash(payload.new_password)
+    current_user.must_change_password = False
+    db.commit()
+    db.refresh(current_user)
+    return UserResponse.model_validate(current_user)
+
+
+@router.post("/invite", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+def invite_user(
+    invite_in: InviteUserRequest,
+    current_user: User = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
+    current_tenant = Depends(get_current_tenant),
+    db: Session = Depends(get_db)
+):
+    """Invites and creates an agent or supervisor within the current tenant organization."""
+    user = AuthService.invite_user(db, invite_in, organisation_id=current_tenant.id)
+    return UserResponse.model_validate(user)

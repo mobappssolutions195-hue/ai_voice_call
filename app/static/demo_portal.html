@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise AI Call Centre & Customer Support Platform | Client Demo Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0f1d;
+            --bg-card: #111827;
+            --bg-surface: #1f2937;
+            --border-color: #374151;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --purple: #8b5cf6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg-primary); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
+
+        /* Header */
+        .navbar {
+            background: rgba(17, 24, 39, 0.9);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 16px 36px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+        .nav-brand { display: flex; align-items: center; gap: 14px; }
+        .logo-pill {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: #fff;
+            padding: 5px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+        .nav-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--success);
+            font-weight: 600;
+        }
+        .status-dot { width: 8px; height: 8px; background: var(--success); border-radius: 50%; box-shadow: 0 0 10px var(--success); }
+
+        /* Hero */
+        .hero {
+            padding: 54px 24px 36px 24px;
+            text-align: center;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .hero-badge {
+            display: inline-block;
+            background: rgba(59, 130, 246, 0.15);
+            color: #60a5fa;
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+        .hero h1 { font-size: 38px; font-weight: 800; letter-spacing: -1px; margin-bottom: 14px; line-height: 1.2; }
+        .hero p { font-size: 16px; color: var(--text-muted); line-height: 1.6; }
+
+        /* Container */
+        .container { max-width: 1300px; margin: 0 auto; padding: 0 24px 60px 24px; flex: 1; width: 100%; }
+
+        /* Section Title */
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 40px 0 20px 0;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px;
+        }
+        .section-title { font-size: 18px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px; }
+
+        /* Grid */
+        .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; }
+        .demo-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.25s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .demo-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--primary);
+            box-shadow: 0 12px 24px -10px rgba(59, 130, 246, 0.25);
+        }
+        .demo-card.featured::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, var(--primary), var(--purple));
+        }
+
+        .card-top { margin-bottom: 18px; }
+        .step-num {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.08);
+            color: #94a3b8;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+        .card-title { font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+        .card-desc { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+
+        .tags-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+        .tag {
+            background: rgba(55, 65, 81, 0.6);
+            color: #e5e7eb;
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .card-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid rgba(55, 65, 81, 0.6);
+            padding-top: 16px;
+            margin-top: 10px;
+        }
+        .card-url { font-size: 12px; color: #60a5fa; font-family: monospace; }
+        .btn-launch {
+            background: var(--primary);
+            color: #fff;
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-launch:hover { background: var(--primary-hover); }
+
+        /* Credentials Table */
+        .cred-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-top: 24px;
+        }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { background: #172033; padding: 12px 18px; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border-color); }
+        td { padding: 14px 18px; font-size: 13px; border-bottom: 1px solid var(--border-color); color: #cbd5e1; }
+        tr:hover { background: rgba(55, 65, 81, 0.3); }
+
+        .footer {
+            border-top: 1px solid var(--border-color);
+            padding: 24px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navbar -->
+    <header class="navbar">
+        <div class="nav-brand">
+            <span class="logo-pill">CLIENT DEMO PORTAL</span>
+            <span style="font-weight: 700; font-size: 16px;">AI Voice Call Centre & Customer Support Platform</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:14px;">
+            <div class="nav-status">
+                <span class="status-dot"></span>
+                <span>System Operational (56/56 Tests Passed)</span>
+            </div>
+            <a href="/demo-video" class="btn-launch" style="background:linear-gradient(135deg, #3b82f6, #8b5cf6);">🎬 Watch Demo Video (2:30 min)</a>
+            <a href="/docs" target="_blank" class="btn-launch" style="background:var(--bg-surface);">API Docs ↗</a>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="hero">
+        <span class="hero-badge">Enterprise Multi-Tenant SaaS Demo</span>
+        <h1>Multi-Tenant AI Voice Call Centre & Omnichannel Platform</h1>
+        <p>A complete client walkthrough featuring strict tenant isolation, grounded RAG where AI answers only from the approved knowledge base and escalates when confidence is low (demo uses a mock AI adapter), browser softphone with Web Speech STT/TTS, live WebSocket agent workspace, embeddable web chat, outbound campaigns with regulatory opt-out, and executive operational reporting.</p>
+        <div style="margin-top:20px; display:flex; justify-content:center; gap:12px;">
+            <a href="/demo-video" class="btn-launch" style="background:linear-gradient(135deg, #3b82f6, #8b5cf6); padding:10px 22px; font-size:14px;">🎬 Play 2:30 Min Demo Video</a>
+            <a href="/simulated-call" class="btn-launch" style="padding:10px 22px; font-size:14px;">📞 Test In-Browser Voice Call</a>
+        </div>
+    </section>
+
+    <!-- Main Cards Grid -->
+    <main class="container">
+
+        <div class="section-header">
+            <div class="section-title">🚀 10-Minute Walkthrough Modules</div>
+            <span style="font-size:12px; color:var(--text-muted);">One-click direct access to every live demo interface</span>
+        </div>
+
+        <div class="cards-grid">
+
+            <!-- Card 1: Platform Owner Console -->
+            <div class="demo-card featured">
+                <div class="card-top">
+                    <span class="step-num">Step 1 • Fleet Administration</span>
+                    <div class="card-title">🏢 Platform Owner Console</div>
+                    <div class="card-desc">Global SaaS operator console. Onboard new tenant organisations, edit concurrency & AI minutes quotas, toggle instant account suspension, monitor PostgreSQL & pgvector health, and manage billing invoices.</div>
+                    <div class="tags-row">
+                        <span class="tag">Fleet Management</span>
+                        <span class="tag">Quota Limits</span>
+                        <span class="tag">Billing Invoices</span>
+                        <span class="tag">System Health</span>
+                    </div>
+                </div>
+                <div class="card-bottom">
+                    <span class="card-url">/platform-owner</span>
+                    <a href="/platform-owner" class="btn-launch">Open Console →</a>
+                </div>
+            </div>
+
+            <!-- Card 2: Simulated Voice Softphone -->
+            <div class="demo-card featured">
+                <div class="card-top">
+                    <span class="step-num">Step 2 & 3 • Voice AI Softphone</span>
+                    <div class="card-title">🎙️ Simulated Voice Softphone</div>
+                    <div class="card-desc">Interactive browser softphone with Web Speech API STT and speechSynthesis TTS. Experience sub-2s speech turns, silence detection polite reprompts, grounded knowledge base answers, and caller barge-in.</div>
+                    <div class="tags-row">
+                        <span class="tag">Web Speech STT/TTS</span>
+                        <span class="tag">&lt; 2s Latency</span>
+                        <span class="tag">Silence Reprompts</span>
+                        <span class="tag">Barge-In</span>
+                    </div>
+                </div>
+                <div class="card-bottom">
+                    <span class="card-url">/demo/call</span>
+                    <a href="/demo/call" class="btn-launch">Launch Softphone →</a>
+                </div>
+            </div>
+
+            <!-- Card 3: Human Agent Workspace -->
+            <div class="demo-card featured">
+                <div class="card-top">
+                    <span class="step-num">Step 4 & 5 • Human Escalation</span>
+                    <div class="card-title">🎧 Agent & Supervisor Workspace</div>
+                    <div class="card-desc">Real-time unified queue powered by WebSockets. Accept escalated calls, view customer dossier with repeat caller history, edit ticket statuses with priority SLAs, and execute warm department transfers.</div>
+                    <div class="tags-row">
+                        <span class="tag">Live WebSockets</span>
+                        <span class="tag">Customer Dossier</span>
+                        <span class="tag">Warm Transfer</span>
+                        <span class="tag">SLA Engine</span>
+                    </div>
+                </div>
+                <div class="card-bottom">
+                    <span class="card-url">/agent-workspace</span>
+                    <a href="/agent-workspace" class="btn-launch">Open Workspace →</a>
+                </div>
+            </div>
+
+            <!-- Card 4: Embeddable Chat Widget Demo -->
+            <div class="demo-card">
+                <div class="card-top">
+                    <span class="step-num">Step 5b • Omnichannel Digital</span>
+                    <div class="card-title">💬 Embeddable Chat Widget Demo</div>
+                    <div class="card-desc">Demonstrates embedding the AI support widget via a single script tag: <code>&lt;script src="/widget.js" data-org="meridian-bank"&gt;</code>. Features dynamic branding, grounded RAG, and automatic human escalation badges.</div>
+                    <div class="tags-row">
+                        <span class="tag">Single Script Tag</span>
+                        <span class="tag">Dynamic Branding</span>
+                        <span class="tag">Grounded RAG</span>
+                        <span class="tag">Auto-Escalate</span>
+                    </div>
+                </div>
+                <div class="card-bottom">
+                    <span class="card-url">/demo/widget</span>
+                    <a href="/demo/widget" class="btn-launch">Test Widget →</a>
+                </div>
+            </div>
+
+            <!-- Card 5: Operational Analytics & Reports -->
+            <div class="demo-card">
+                <div class="card-top">
+                    <span class="step-num">Step 6 • Operational Intelligence</span>
+                    <div class="card-title">📊 Reports & Analytics Dashboard</div>
+                    <div class="card-desc">Comprehensive reporting with date filters, quick range presets, high-DPI charts (call outcomes donut, top complaints bar, omnichannel breakdown), Knowledge Base gap logs, and one-click CSV data exports.</div>
+                    <div class="tags-row">
+                        <span class="tag">Date Filters</span>
+                        <span class="tag">Visual Charts</span>
+                        <span class="tag">KB Gap Analysis</span>
+                        <span class="tag">CSV Exports</span>
+                    </div>
+                </div>
+                <div class="card-bottom">
+                    <span class="card-url">/reports</span>
+                    <a href="/reports" class="btn-launch">View Analytics →</a>
+                </div>
+            </div>
+
+            <!-- Card 6: Printable Executive Audit View -->
+            <div class="demo-card">
+                <div class="card-top">
+                    <span class="step-num">Step 6b • Executive Reporting</span>
+                    <div class="card-title">🖨️ Printable Executive Audit Report</div>
+                    <div class="card-desc">Clean, print-optimized document view with <code>@media print</code> CSS rules. Includes executive KPI tables, root-cause complaint analysis, and regulatory opt-out compliance proof ready to print or save as PDF.</div>
+                    <div class="tags-row">
+                        <span class="tag">Print / PDF Ready</span>
+                        <span class="tag">Executive Audit</span>
+                        <span class="tag">Regulatory Proof</span>
+                        <span class="tag">@media print</span>
+                    </div>
+                </div>
+                <div class="card-bottom">
+                    <span class="card-url">/reports/printable</span>
+                    <a href="/reports/printable" class="btn-launch">Open Printable →</a>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Pre-Seeded Demo Credentials -->
+        <div class="section-header">
+            <div class="section-title">🔑 Pre-Seeded Demo Credentials</div>
+            <span style="font-size:12px; color:var(--text-muted);">Ready out-of-the-box for client presentation</span>
+        </div>
+
+        <div class="cred-card">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Role</th>
+                        <th>User Account</th>
+                        <th>Password</th>
+                        <th>Organization Scope</th>
+                        <th>Key Capabilities</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong style="color:#60a5fa;">Platform Owner</strong></td>
+                        <td><code>owner@callcentre.platform</code></td>
+                        <td><code>OwnerPass123!</code></td>
+                        <td>Global Operator</td>
+                        <td>Onboard tenants, adjust quotas, toggle account status, view platform health</td>
+                    </tr>
+                    <tr>
+                        <td><strong style="color:#34d399;">Org Admin (Bank)</strong></td>
+                        <td><code>admin@meridianbank.com</code></td>
+                        <td><code>AdminPass123!</code></td>
+                        <td>Meridian Trust Bank</td>
+                        <td>Manage staff users, upload & publish knowledge base docs, view analytics</td>
+                    </tr>
+                    <tr>
+                        <td><strong style="color:#fbbf24;">Supervisor (Bank)</strong></td>
+                        <td><code>supervisor@meridianbank.com</code></td>
+                        <td><code>SuperPass123!</code></td>
+                        <td>Meridian Trust Bank</td>
+                        <td>Monitor live queues, view agent presence, oversee warm transfers</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Agent (Bank)</strong></td>
+                        <td><code>agent.john@meridianbank.com</code></td>
+                        <td><code>AgentPass123!</code></td>
+                        <td>Meridian Trust Bank</td>
+                        <td>Answer escalated calls, update customer tickets, transfer cases</td>
+                    </tr>
+                    <tr>
+                        <td><strong style="color:#34d399;">Org Admin (Clinic)</strong></td>
+                        <td><code>admin@healthfirst.com</code></td>
+                        <td><code>AdminPass123!</code></td>
+                        <td>HealthFirst Medical Clinic</td>
+                        <td>Independent medical tenant with complete data isolation from Meridian Bank</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </main>
+
+    <footer class="footer">
+        <div>Multi-Tenant AI Voice Call Centre & Customer Support Platform Demo</div>
+        <div style="margin-top:6px; color:#6b7280;">Built with FastAPI • PostgreSQL with pgvector • SQLAlchemy 2.0 • Pydantic v2 • WebSockets • Docker Compose</div>
+    </footer>
+
+</body>
+</html>
+

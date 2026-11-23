@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulated AI Voice Call & Live Agent Dashboard</title>
+  <script src="/auth.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #eff6ff;
+      --success: #16a34a;
+      --success-light: #dcfce7;
+      --danger: #dc2626;
+      --danger-light: #fee2e2;
+      --warning: #d97706;
+      --warning-light: #fef3c7;
+      --dark: #0f172a;
+      --slate-800: #1e293b;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --slate-50: #f8fafc;
+      --card-bg: #ffffff;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0b0f19;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Bar */
+    header {
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid #1e293b;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-badge {
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      color: white;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .brand-subtitle {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .tenant-select-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #1e293b;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+
+    .tenant-select-group label {
+      font-size: 12px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    select, input, button {
+      font-family: inherit;
+    }
+
+    select {
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+    }
+
+    /* Main Container */
+    .app-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 20px;
+      padding: 20px;
+      max-width: 1600px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* Panels */
+    .panel {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+    }
+
+    .panel-header {
+      background: #162032;
+      border-bottom: 1px solid #1f2937;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .pill-idle { background: #374151; color: #9ca3af; }
+    .pill-connected { background: #065f46; color: #34d399; }
+    .pill-queued { background: #854d0e; color: #fbbf24; }
+    .pill-agent { background: #1e40af; color: #93c5fd; }
+    .pill-completed { background: #374151; color: #d1d5db; }
+
+    /* Caller View */
+    .caller-section {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 500;
+    }
+
+    .input-field {
+      background: #1f2937;
+      border: 1px solid #374151;
+      padding: 9px 12px;
+      border-radius: 8px;
+      color: #f9fafb;
+      font-size: 13px;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    .input-field:focus {
+      border-color: #2563eb;
+    }
+
+    /* Active Call Banner */
+    .call-stage {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    .avatar-wrapper {
+      position: relative;
+      margin-bottom: 12px;
+    }
+
+    .ai-avatar {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1e40af, #6d28d9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      box-shadow: 0 0 20px rgba(37, 99, 235, 0.3);
+      position: relative;
+      z-index: 2;
+    }
+
+    .pulse-ring {
+      position: absolute;
+      top: -8px;
+      left: -8px;
+      right: -8px;
+      bottom: -8px;
+      border-radius: 50%;
+      border: 2px solid #3b82f6;
+      opacity: 0;
+      animation: none;
+    }
+
+    .is-speaking .pulse-ring {
+      animation: pulse 1.5s infinite cubic-bezier(0.4, 0, 0.6, 1);
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      100% { transform: scale(1.4); opacity: 0; }
+    }
+
+    .call-timer {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 22px;
+      font-weight: 600;
+      color: #38bdf8;
+      margin-bottom: 4px;
+    }
+
+    .call-meta {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    /* Action Buttons */
+    .call-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: none;
+      transition: all 0.2s;
+    }
+
+    .btn-call {
+      background: #16a34a;
+      color: white;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+    }
+    .btn-call:hover { background: #15803d; }
+
+    .btn-hangup {
+      background: #dc2626;
+      color: white;
+    }
+    .btn-hangup:hover { background: #b91c1c; }
+
+    .btn-mic {
+      background: #2563eb;
+      color: white;
+    }
+    .btn-mic.listening {
+      background: #ea580c;
+      animation: mic-blink 1s infinite alternate;
+    }
+
+    @keyframes mic-blink {
+      from { box-shadow: 0 0 10px rgba(234, 88, 12, 0.5); }
+      to { box-shadow: 0 0 25px rgba(234, 88, 12, 0.9); }
+    }
+
+    /* Live Transcript Feed */
+    .transcript-box {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 14px;
+      height: 250px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .msg-bubble {
+      padding: 8px 12px;
+      border-radius: 8px;
+      max-width: 85%;
+      line-height: 1.45;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      background: #1e3a8a;
+      color: #bfdbfe;
+      border-bottom-right-radius: 2px;
+    }
+
+    .msg-ai {
+      align-self: flex-start;
+      background: #1f2937;
+      color: #e5e7eb;
+      border-bottom-left-radius: 2px;
+    }
+
+    .msg-system {
+      align-self: center;
+      background: rgba(59, 130, 246, 0.1);
+      color: #60a5fa;
+      font-size: 11px;
+      text-align: center;
+      border: 1px solid rgba(59, 130, 246, 0.2);
+    }
+
+    .msg-time {
+      font-size: 10px;
+      opacity: 0.6;
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    /* Quick Test Simulation Shortcuts */
+    .quick-prompts {
+      background: #1e293b;
+      padding: 12px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .quick-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .prompt-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill-btn {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .pill-btn:hover {
+      border-color: #3b82f6;
+      color: #ffffff;
+      background: #1e3a8a;
+    }
+
+    .pill-warn {
+      border-color: #991b1b;
+      color: #fca5a5;
+    }
+    .pill-warn:hover {
+      background: #7f1d1d;
+    }
+
+    /* Right Panel: Agent & Supervisor Workspace */
+    .agent-section {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .queue-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+      border-left: 4px solid #f59e0b;
+      transition: transform 0.15s;
+    }
+
+    .queue-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .queue-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .queue-caller {
+      font-size: 15px;
+      font-weight: 600;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ticket-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      background: #0284c7;
+      color: white;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .queue-body {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      background: #0f172a;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #1e293b;
+    }
+
+    .queue-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .btn-accept {
+      background: #2563eb;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-accept:hover { background: #1d4ed8; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: #64748b;
+      font-size: 14px;
+    }
+
+    /* Reprompt Banner */
+    .reprompt-alert {
+      display: none;
+      background: rgba(217, 119, 6, 0.15);
+      border: 1px solid rgba(217, 119, 6, 0.4);
+      color: #fbbf24;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    /* Audio visualizer bar */
+    .wave-bars {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 24px;
+      margin-top: 8px;
+    }
+    .wave-bar {
+      width: 4px;
+      height: 6px;
+      background: #3b82f6;
+      border-radius: 2px;
+      transition: height 0.1s;
+    }
+    .is-speaking .wave-bar {
+      animation: wave-anim 0.8s ease-in-out infinite alternate;
+    }
+    .is-speaking .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .is-speaking .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .is-speaking .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    .is-speaking .wave-bar:nth-child(5) { animation-delay: 0.2s; }
+    .is-speaking .wave-bar:nth-child(6) { animation-delay: 0.35s; }
+
+    @keyframes wave-anim {
+      0% { height: 6px; background: #3b82f6; }
+      100% { height: 22px; background: #60a5fa; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="logo-badge">AI VOICE 2.0</div>
+      <div>
+        <div class="brand-title">Enterprise Voice Call Simulator</div>
+        <div class="brand-subtitle">Web Speech API STT/TTS &bull; RAG Knowledge Base &bull; Live Queue Handover</div>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px;">
+      <div class="tenant-select-group">
+        <label for="tenantSelect">Tenant:</label>
+        <select id="tenantSelect" onchange="switchTenant()">
+          <option value="bank" selected>Meridian Trust Bank (Bank Alpha)</option>
+          <option value="clinic">HealthFirst Medical Clinic (Clinic Beta)</option>
+        </select>
+      </div>
+
+      <div class="tenant-select-group">
+        <label for="agentAvailabilityToggle">Agent Status:</label>
+        <select id="agentAvailabilityToggle">
+          <option value="available" selected>Agents Available (Queue)</option>
+          <option value="unavailable">No Agents (Urgent Follow-up Ticket)</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Layout -->
+  <div class="app-layout">
+
+    <!-- Left Panel: Caller Experience -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span>📞</span> Customer Voice Softphone
+        </div>
+        <div id="callStatusPill" class="status-pill pill-idle">IDLE</div>
+      </div>
+
+      <div class="caller-section">
+        <!-- Caller Details Inputs -->
+        <div class="form-row">
+          <div class="form-group">
+            <label>Caller Full Name</label>
+            <input type="text" id="callerNameInput" class="input-field" value="Samuel Jackson">
+          </div>
+          <div class="form-group">
+            <label>Caller Phone Number</label>
+            <input type="text" id="callerPhoneInput" class="input-field" value="+15559998877">
+          </div>
+        </div>
+
+        <!-- Live Call Stage -->
+        <div class="call-stage">
+          <div class="avatar-wrapper" id="avatarWrapper">
+            <div class="pulse-ring"></div>
+            <div class="ai-avatar">🤖</div>
+          </div>
+
+          <div class="call-timer" id="callTimer">00:00</div>
+          <div class="call-meta" id="callMeta">Ready to place simulated inbound call</div>
+
+          <!-- Audio Wave Animation -->
+          <div class="wave-bars" id="waveVisualizer">
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+            <div class="wave-bar"></div>
+          </div>
+
+          <!-- Controls -->
+          <div class="call-controls" style="margin-top: 14px;">
+            <button id="btnStartCall" class="btn btn-call" onclick="startCall()">
+              <span>🟢</span> Start Inbound Call
+            </button>
+            <button id="btnEndCall" class="btn btn-hangup" onclick="endCall()" style="display: none;">
+              <span>🔴</span> End Call
+            </button>
+            <button id="btnMic" class="btn btn-mic" onclick="toggleMicrophone()" style="display: none;">
+              <span id="micIcon">🎙️</span> <span id="micLabel">Speak Now</span>
+            </button>
+          </div>
+
+          <!-- Reprompt Alert -->
+          <div id="repromptAlert" class="reprompt-alert">
+            <span>⚠️</span> <span id="repromptMsg">Reprompt triggered</span>
+          </div>
+        </div>
+
+        <!-- Live Transcript -->
+        <div class="form-group" style="flex: 1;">
+          <label>Live Conversational Transcript & Latency Metrics</label>
+          <div class="transcript-box" id="transcriptBox">
+            <div class="msg-bubble msg-system">Click "Start Inbound Call" to connect to the AI voice agent.</div>
+          </div>
+        </div>
+
+        <!-- Quick Prompts / Fallbacks (Allow testing with or without mic) -->
+        <div class="quick-prompts">
+          <div class="quick-title">Quick Speech Simulator (Click to Speak or Type Custom Speech)</div>
+          <div class="prompt-pills">
+            <button class="pill-btn" onclick="simulateSpeech('What are your branch business hours?')">Business Hours?</button>
+            <button class="pill-btn" onclick="simulateSpeech('How can I reset my mobile banking password?')">Password Reset?</button>
+            <button class="pill-btn pill-warn" onclick="simulateSpeech('I was charged an unexpected overdraft fee and want to file a complaint!')">Complaint (Overdraft Fee)</button>
+            <button class="pill-btn pill-warn" onclick="simulateSpeech('I want to speak with a human supervisor right now.')">Speak to Supervisor</button>
+            <button class="pill-btn" onclick="simulateSilence()">[Simulate 6s Silence]</button>
+            <button class="pill-btn" onclick="simulateUnclear()">[Simulate Inaudible Audio]</button>
+          </div>
+          <div style="display: flex; gap: 8px; margin-top: 4px;">
+            <input type="text" id="customSpeechInput" class="input-field" placeholder="Or type custom speech transcript..." style="flex: 1;">
+            <button class="btn btn-mic" style="padding: 8px 14px;" onclick="sendCustomSpeech()">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Panel: Live Agent & Supervisor Dashboard -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span>🎧</span> Agent & Supervisor Live Queue
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 12px; color: #94a3b8;" id="queueCount">0 Waiting</span>
+          <button class="btn btn-mic" style="padding: 4px 10px; font-size: 11px;" onclick="fetchQueue()">Refresh</button>
+        </div>
+      </div>
+
+      <div class="agent-section" id="queueContainer">
+        <div class="empty-state">
+          No calls currently in the department queue.<br>
+          <span style="font-size: 12px; color: #475569;">When the AI escalates a call, it will appear here with ticket reference and live context.</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Global Application State
+    let currentCall = null;
+    let callTimerInterval = null;
+    let callDuration = 0;
+    let recognition = null;
+    let isListening = false;
+    let silenceTimeout = null;
+    let tokens = {
+      bank: null,
+      clinic: null
+    };
+
+    // Initialize Web Speech API
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => {
+        isListening = true;
+        updateMicUI(true);
+      };
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        if (transcript.trim()) {
+          sendSpeechTurn(transcript);
+        }
+      };
+
+      recognition.onerror = (event) => {
+        console.warn("Speech recognition error:", event.error);
+        updateMicUI(false);
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        updateMicUI(false);
+      };
+    }
+
+    async function tryLogin(credsList) {
+      for (const cred of credsList) {
+        try {
+          const res = await fetch('/api/v1/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ username: cred.u, password: cred.p })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            return data.access_token;
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    // Auto-login to obtain auth tokens for both demo tenants
+    async function initAuth() {
+      try {
+        tokens.bank = await tryLogin([
+          { u: 'admin@meridianbank.com', p: 'AdminPass123!' },
+          { u: 'agent.john@meridianbank.com', p: 'AgentPass123!' }
+        ]);
+
+        tokens.clinic = await tryLogin([
+          { u: 'admin@healthfirst.com', p: 'AdminPass123!' },
+          { u: 'agent.sarah@healthfirst.com', p: 'AgentPass123!' }
+        ]);
+
+        fetchQueue();
+        if (!window.queueInterval) {
+          window.queueInterval = setInterval(fetchQueue, 4000);
+        }
+      } catch (e) {
+        console.error("Auth init failed:", e);
+      }
+    }
+
+    function getActiveToken() {
+      const tenant = document.getElementById('tenantSelect').value;
+      return tokens[tenant] || sessionStorage.getItem('access_token') || "";
+    }
+
+    async function ensureToken() {
+      const tenant = document.getElementById('tenantSelect').value;
+      if (!tokens[tenant]) {
+        await initAuth();
+      }
+      return tokens[tenant] || sessionStorage.getItem('access_token') || "";
+    }
+
+    function switchTenant() {
+      if (currentCall) endCall();
+      fetchQueue();
+    }
+
+    // Start Inbound Voice Call
+    async function startCall() {
+      const name = document.getElementById('callerNameInput').value;
+      const phone = document.getElementById('callerPhoneInput').value;
+
+      try {
+        let token = await ensureToken();
+        if (!token) {
+          await initAuth();
+          token = await ensureToken();
+        }
+        if (!token) {
+          throw new Error("Could not authenticate tenant. Please verify database seeding.");
+        }
+
+        let res = await fetch('/api/v1/voice/call/start', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            caller_number: phone,
+            customer_name: name
+          })
+        });
+
+        if (res.status === 401) {
+          // Token expired or invalid: re-authenticate and retry once
+          await initAuth();
+          token = tokens[document.getElementById('tenantSelect').value];
+          if (token) {
+            res = await fetch('/api/v1/voice/call/start', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                caller_number: phone,
+                customer_name: name
+              })
+            });
+          }
+        }
+
+        if (!res.ok) throw new Error(await res.text());
+
+        currentCall = await res.json();
+        callDuration = 0;
+        startTimer();
+
+        // UI Updates
+        document.getElementById('btnStartCall').style.display = 'none';
+        document.getElementById('btnEndCall').style.display = 'inline-flex';
+        document.getElementById('btnMic').style.display = 'inline-flex';
+        setCallStatus('Connected', 'pill-connected');
+        document.getElementById('callMeta').textContent = `Connected to AI Voice Agent (${currentCall.call_sid})`;
+
+        addMessage('system', `Call connected. SID: ${currentCall.call_sid}`);
+        
+        // Initial AI greeting
+        const greeting = `Thank you for calling. I am your AI assistant. How may I assist you today?`;
+        addMessage('ai', greeting);
+        speakText(greeting, () => {
+          startListening();
+        });
+
+      } catch (err) {
+        alert("Could not initiate call: " + err.message);
+      }
+    }
+
+    // Process a speech turn
+    async function sendSpeechTurn(transcript, isSilence = false, isUnclear = false) {
+      if (!currentCall) return;
+
+      clearTimeout(silenceTimeout);
+      if (transcript && !isSilence && !isUnclear) {
+        addMessage('user', transcript);
+      }
+
+      const simulateNoAgent = document.getElementById('agentAvailabilityToggle').value === 'unavailable';
+
+      try {
+        const res = await fetch(`/api/v1/voice/call/${currentCall.id}/turn`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${getActiveToken()}`
+          },
+          body: JSON.stringify({
+            user_speech_transcript: transcript || "",
+            is_silence: isSilence,
+            is_unclear: isUnclear,
+            simulate_no_agent: simulateNoAgent
+          })
+        });
+
+        if (!res.ok) throw new Error(await res.text());
+
+        const turn = await res.json();
+
+        // Reprompt handling
+        if (turn.reprompt_type) {
+          showRepromptAlert(turn.reprompt_type === 'silence' ? 'Silence detected - AI reprompted caller' : 'Inaudible speech - AI requested repetition');
+        } else {
+          hideRepromptAlert();
+        }
+
+        // Escalation handling
+        if (turn.is_escalated) {
+          if (turn.is_queued) {
+            setCallStatus(`Queued: ${turn.department_queue_name}`, 'pill-queued');
+            addMessage('system', `🚨 Escalated! Call placed in ${turn.department_queue_name} queue. Ticket: ${turn.created_ticket_number}`);
+          } else if (turn.follow_up_ticket_created) {
+            setCallStatus('Follow-up Scheduled', 'pill-completed');
+            addMessage('system', `📋 No agent available. Urgent follow-up ticket ${turn.created_ticket_number} created!`);
+          }
+          fetchQueue();
+        }
+
+        // AI Response Message
+        addMessage('ai', turn.ai_speech_text, turn.latency_ms, turn.confidence_score);
+
+        // Speak reply via SpeechSynthesis
+        speakText(turn.ai_speech_text, () => {
+          if (currentCall && !turn.follow_up_ticket_created) {
+            startListening();
+          }
+        });
+
+      } catch (err) {
+        console.error("Turn processing error:", err);
+      }
+    }
+
+    // Web Speech API: Text-to-Speech
+    function speakText(text, onComplete) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = 1.0;
+        utterance.pitch = 1.0;
+
+        utterance.onstart = () => {
+          document.getElementById('avatarWrapper').classList.add('is-speaking');
+          document.getElementById('waveVisualizer').classList.add('is-speaking');
+        };
+
+        utterance.onend = () => {
+          document.getElementById('avatarWrapper').classList.remove('is-speaking');
+          document.getElementById('waveVisualizer').classList.remove('is-speaking');
+          if (onComplete) onComplete();
+        };
+
+        utterance.onerror = () => {
+          document.getElementById('avatarWrapper').classList.remove('is-speaking');
+          document.getElementById('waveVisualizer').classList.remove('is-speaking');
+          if (onComplete) onComplete();
+        };
+
+        window.speechSynthesis.speak(utterance);
+      } else {
+        if (onComplete) setTimeout(onComplete, 1200);
+      }
+    }
+
+    // Web Speech API: Speech-to-Text
+    function startListening() {
+      if (recognition && !isListening) {
+        try {
+          recognition.start();
+        } catch (e) {}
+      }
+
+      // Start 7-second silence detection timer
+      clearTimeout(silenceTimeout);
+      silenceTimeout = setTimeout(() => {
+        if (currentCall && isListening) {
+          if (recognition) recognition.stop();
+          sendSpeechTurn("", true, false);
+        }
+      }, 7000);
+    }
+
+    function toggleMicrophone() {
+      if (isListening) {
+        if (recognition) recognition.stop();
+      } else {
+        startListening();
+      }
+    }
+
+    function updateMicUI(listening) {
+      const btn = document.getElementById('btnMic');
+      const label = document.getElementById('micLabel');
+      const icon = document.getElementById('micIcon');
+      if (listening) {
+        btn.classList.add('listening');
+        label.textContent = "Listening...";
+        icon.textContent = "🔴";
+      } else {
+        btn.classList.remove('listening');
+        label.textContent = "Speak Now";
+        icon.textContent = "🎙️";
+      }
+    }
+
+    // End call
+    async function endCall() {
+      if (!currentCall) return;
+
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (recognition) recognition.stop();
+      clearTimeout(silenceTimeout);
+      clearInterval(callTimerInterval);
+
+      try {
+        const res = await fetch(`/api/v1/voice/call/${currentCall.id}/end`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${getActiveToken()}`
+          },
+          body: JSON.stringify({ reason: 'caller_hangup' })
+        });
+        const completedCall = await res.json();
+        addMessage('system', `Call ended. Duration: ${completedCall.duration_seconds}s. Outcome: ${completedCall.outcome || 'ai_resolved'}`);
+      } catch (e) {}
+
+      currentCall = null;
+      document.getElementById('btnStartCall').style.display = 'inline-flex';
+      document.getElementById('btnEndCall').style.display = 'none';
+      document.getElementById('btnMic').style.display = 'none';
+      setCallStatus('Completed', 'pill-completed');
+      document.getElementById('callMeta').textContent = 'Call completed.';
+      hideRepromptAlert();
+      fetchQueue();
+    }
+
+    // Quick speech simulator actions
+    function simulateSpeech(text) {
+      if (!currentCall) {
+        alert("Please click 'Start Inbound Call' first!");
+        return;
+      }
+      sendSpeechTurn(text);
+    }
+
+    function simulateSilence() {
+      if (!currentCall) {
+        alert("Please click 'Start Inbound Call' first!");
+        return;
+      }
+      sendSpeechTurn("", true, false);
+    }
+
+    function simulateUnclear() {
+      if (!currentCall) {
+        alert("Please click 'Start Inbound Call' first!");
+        return;
+      }
+      sendSpeechTurn("[UNCLEAR]", false, true);
+    }
+
+    function sendCustomSpeech() {
+      const input = document.getElementById('customSpeechInput');
+      const val = input.value.trim();
+      if (!val) return;
+      simulateSpeech(val);
+      input.value = "";
+    }
+
+    // Agent Dashboard: Fetch Queue
+    async function fetchQueue() {
+      try {
+        const token = getActiveToken();
+        if (!token) return;
+
+        const res = await fetch('/api/v1/voice/queue', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) return;
+
+        const calls = await res.json();
+        const container = document.getElementById('queueContainer');
+        document.getElementById('queueCount').textContent = `${calls.length} Waiting`;
+
+        if (calls.length === 0) {
+          container.innerHTML = `
+            <div class="empty-state">
+              No calls currently waiting in department queue.<br>
+              <span style="font-size: 12px; color: #475569;">Escalated customer calls will appear here in real time.</span>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = calls.map(c => `
+          <div class="queue-card">
+            <div class="queue-header">
+              <div class="queue-caller">
+                <span>👤</span> ${escapeHtml(c.customer_name)} (${escapeHtml(c.caller_number)})
+              </div>
+              <div class="ticket-badge">${escapeHtml(c.ticket_reference || 'NO-REF')}</div>
+            </div>
+
+            <div class="queue-body">
+              <strong style="color: #60a5fa;">AI Context & Summary:</strong><br>
+              ${escapeHtml(c.ai_conversation_summary || 'Inquiry escalated')}
+            </div>
+
+            <div class="queue-meta">
+              <div>
+                <strong>Dept:</strong> ${escapeHtml(c.department_name || 'Support')} &bull;
+                <strong>Waiting:</strong> ${c.waiting_seconds}s
+              </div>
+              <button class="btn-accept" onclick="acceptCall('${c.call_id}')">
+                Accept Call 📞
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+      } catch (err) {
+        console.error("Queue fetch error:", err);
+      }
+    }
+
+    // Agent Dashboard: Accept Call
+    async function acceptCall(callId) {
+      try {
+        const res = await fetch(`/api/v1/voice/queue/${callId}/accept`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${getActiveToken()}` }
+        });
+        if (!res.ok) throw new Error(await res.text());
+
+        alert("Call accepted! Transferred to your agent softphone.");
+        fetchQueue();
+      } catch (err) {
+        alert("Failed to accept call: " + err.message);
+      }
+    }
+
+    // Helper functions
+    function addMessage(type, text, latency = null, conf = null) {
+      const box = document.getElementById('transcriptBox');
+      const div = document.createElement('div');
+      div.className = `msg-bubble msg-${type}`;
+
+      let metaInfo = "";
+      if (latency !== null && conf !== null) {
+        metaInfo = `<div class="msg-time">⚡ ${latency}ms &bull; Score: ${(conf * 100).toFixed(0)}%</div>`;
+      } else {
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        metaInfo = `<div class="msg-time">${now}</div>`;
+      }
+
+      div.innerHTML = `${escapeHtml(text)}${metaInfo}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function setCallStatus(text, pillClass) {
+      const pill = document.getElementById('callStatusPill');
+      pill.textContent = text;
+      pill.className = `status-pill ${pillClass}`;
+    }
+
+    function showRepromptAlert(msg) {
+      const el = document.getElementById('repromptAlert');
+      document.getElementById('repromptMsg').textContent = msg;
+      el.style.display = 'flex';
+    }
+
+    function hideRepromptAlert() {
+      document.getElementById('repromptAlert').style.display = 'none';
+    }
+
+    function startTimer() {
+      clearInterval(callTimerInterval);
+      callTimerInterval = setInterval(() => {
+        callDuration++;
+        const mins = String(Math.floor(callDuration / 60)).padStart(2, '0');
+        const secs = String(callDuration % 60).padStart(2, '0');
+        document.getElementById('callTimer').textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    // Bootstrap
+    window.addEventListener('DOMContentLoaded', () => {
+      initAuth();
+    });
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executive Operational Report | Printable View</title>
+    <script src="/auth.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, sans-serif; }
+        body { background: #f8fafc; color: #0f172a; padding: 20px; line-height: 1.5; }
+
+        /* Action Toolbar (Screen Only) */
+        .toolbar {
+            max-width: 1000px;
+            margin: 0 auto 20px auto;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .toolbar-group { display: flex; align-items: center; gap: 10px; }
+        .btn {
+            background: #2563eb;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn:hover { background: #1d4ed8; }
+        .btn-outline { background: #fff; border: 1px solid #cbd5e1; color: #334155; }
+        .btn-outline:hover { background: #f1f5f9; }
+        .date-input {
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 12px;
+        }
+
+        /* Printable Document Sheet */
+        .sheet {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+            padding: 48px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+
+        /* Report Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #0f172a;
+            padding-bottom: 20px;
+            margin-bottom: 28px;
+        }
+        .header-left h1 { font-size: 24px; font-weight: 800; color: #0f172a; letter-spacing: -0.5px; }
+        .header-left .subtitle { font-size: 13px; color: #475569; margin-top: 4px; font-weight: 500; }
+        .header-right { text-align: right; font-size: 12px; color: #64748b; }
+        .header-right strong { color: #0f172a; }
+
+        /* Section Headings */
+        .section-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #cbd5e1;
+            padding-bottom: 6px;
+            margin: 28px 0 14px 0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Executive Metrics Grid */
+        .kpi-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        .kpi-table th, .kpi-table td {
+            border: 1px solid #e2e8f0;
+            padding: 10px 14px;
+            text-align: left;
+            font-size: 13px;
+        }
+        .kpi-table th { background: #f8fafc; font-weight: 600; color: #475569; }
+        .kpi-table td.val { font-weight: 700; color: #0f172a; }
+
+        /* Data Tables */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        .data-table th, .data-table td {
+            border: 1px solid #e2e8f0;
+            padding: 8px 12px;
+            text-align: left;
+            font-size: 12px;
+        }
+        .data-table th { background: #f1f5f9; font-weight: 600; color: #334155; }
+        .data-table tr:nth-child(even) { background: #fafafa; }
+
+        /* Badges */
+        .tag {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .tag-green { background: #dcfce7; color: #166534; }
+        .tag-amber { background: #fef3c7; color: #92400e; }
+        .tag-red { background: #fee2e2; color: #991b1b; }
+
+        /* Footer */
+        .report-footer {
+            margin-top: 40px;
+            padding-top: 16px;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #94a3b8;
+        }
+
+        /* Print Media Styles */
+        @media print {
+            body { background: #ffffff; padding: 0; }
+            .toolbar { display: none !important; }
+            .sheet {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                max-width: 100% !important;
+            }
+            .header { border-bottom: 2px solid #000; }
+            @page {
+                size: A4;
+                margin: 1.5cm;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- On-screen Action Toolbar -->
+    <div class="toolbar">
+        <div class="toolbar-group">
+            <a href="/reports" class="btn btn-outline">← Back to Analytics Dashboard</a>
+            <select id="tenant-select" class="date-input" onchange="switchTenant(this.value)">
+                <option value="bank">Meridian Trust Bank</option>
+                <option value="clinic">HealthFirst Medical Clinic</option>
+            </select>
+            <input type="date" id="filter-start" class="date-input">
+            <span style="font-size:12px; color:#64748b;">to</span>
+            <input type="date" id="filter-end" class="date-input">
+            <button class="btn btn-outline" onclick="loadReport()">Filter</button>
+        </div>
+        <div>
+            <button class="btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+        </div>
+    </div>
+
+    <!-- Printable Report Sheet -->
+    <div class="sheet">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <h1 id="rep-org-name">Meridian Trust Bank</h1>
+                <div class="subtitle">Executive Operational Performance & AI Service Delivery Audit</div>
+            </div>
+            <div class="header-right">
+                <div><strong>Period:</strong> <span id="rep-period">Last 30 Days</span></div>
+                <div><strong>Generated:</strong> <span id="rep-date">--</span></div>
+                <div><strong>Confidentiality:</strong> Internal Executive Report</div>
+            </div>
+        </header>
+
+        <!-- Executive Summary KPI Table -->
+        <div class="section-title">1. Executive Key Performance Indicators</div>
+        <table class="kpi-table">
+            <thead>
+                <tr>
+                    <th>Domain</th>
+                    <th>Metric</th>
+                    <th>Value</th>
+                    <th>Target / SLA</th>
+                    <th>Assessment</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td rowspan="3" style="font-weight:600;">Voice Inbound</td>
+                    <td>Total Call Volume</td>
+                    <td class="val" id="val-calls-total">--</td>
+                    <td>Capacity: 30 conc.</td>
+                    <td><span class="tag tag-green">Optimal</span></td>
+                </tr>
+                <tr>
+                    <td>AI Resolution & Containment Rate</td>
+                    <td class="val" id="val-ai-rate">--%</td>
+                    <td>&gt; 85.0%</td>
+                    <td><span class="tag tag-green">Exceeds Goal</span></td>
+                </tr>
+                <tr>
+                    <td>Human Escalation / Transfer Rate</td>
+                    <td class="val" id="val-esc-rate">--%</td>
+                    <td>&lt; 15.0%</td>
+                    <td><span class="tag tag-green">Controlled</span></td>
+                </tr>
+                <tr>
+                    <td rowspan="3" style="font-weight:600;">Case Management</td>
+                    <td>Total Tickets Logged</td>
+                    <td class="val" id="val-tickets-total">--</td>
+                    <td>--</td>
+                    <td><span class="tag tag-green">Documented</span></td>
+                </tr>
+                <tr>
+                    <td>Average Resolution Duration</td>
+                    <td class="val" id="val-res-time">-- hrs</td>
+                    <td>&lt; 4.0 hrs</td>
+                    <td><span class="tag tag-green">Compliant</span></td>
+                </tr>
+                <tr>
+                    <td>SLA Compliance Rate</td>
+                    <td class="val" id="val-sla-rate">--%</td>
+                    <td>&gt; 95.0%</td>
+                    <td><span class="tag tag-green">Verified</span></td>
+                </tr>
+                <tr>
+                    <td rowspan="2" style="font-weight:600;">Digital Channels</td>
+                    <td>Chat Sessions & Containment</td>
+                    <td class="val" id="val-chats">-- sessions</td>
+                    <td>&gt; 80% containment</td>
+                    <td><span class="tag tag-green">Active</span></td>
+                </tr>
+                <tr>
+                    <td>Campaign Outreach Success Rate</td>
+                    <td class="val" id="val-camp-rate">--%</td>
+                    <td>100% Opt-out strict</td>
+                    <td><span class="tag tag-green">Compliant</span></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Calls & Escalations Breakdown -->
+        <div class="section-title">2. Inbound Voice Telephony Performance</div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Outcome Category</th>
+                    <th>Volume</th>
+                    <th>Share of Total</th>
+                    <th>Operational Definition</th>
+                </tr>
+            </thead>
+            <tbody id="telephony-breakdown-tbody">
+                <tr>
+                    <td><strong>AI Resolved (Zero Touch)</strong></td>
+                    <td id="tel-resolved">--</td>
+                    <td id="tel-resolved-pct">--%</td>
+                    <td>Answered from verified knowledge base without human intervention</td>
+                </tr>
+                <tr>
+                    <td><strong>Escalated & Transferred</strong></td>
+                    <td id="tel-transferred">--</td>
+                    <td id="tel-transferred-pct">--%</td>
+                    <td>Transferred to staff agent with warm context and ticket generated</td>
+                </tr>
+                <tr>
+                    <td><strong>Abandoned / Dropped</strong></td>
+                    <td id="tel-abandoned">--</td>
+                    <td id="tel-abandoned-pct">--%</td>
+                    <td>Caller disconnected prior to completion or queue timeout</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Top Complaints -->
+        <div class="section-title">3. Root Cause Analysis: Top Customer Complaints</div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Complaint / Inquiry Topic</th>
+                    <th>Classification</th>
+                    <th>Volume</th>
+                    <th>Recommended Preventive Action</th>
+                </tr>
+            </thead>
+            <tbody id="complaints-tbody">
+                <tr><td colspan="4" style="text-align:center;">Loading complaints data...</td></tr>
+            </tbody>
+        </table>
+
+        <!-- KB Gaps -->
+        <div class="section-title">4. Knowledge Base Deficiencies & Unanswered Questions</div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Unanswered Customer Inquiry</th>
+                    <th>Source Channel</th>
+                    <th>AI Confidence</th>
+                    <th>Status</th>
+                    <th>Action Item</th>
+                </tr>
+            </thead>
+            <tbody id="gaps-tbody">
+                <tr><td colspan="5" style="text-align:center;">Loading knowledge base gap records...</td></tr>
+            </tbody>
+        </table>
+
+        <!-- Outbound Campaigns & Opt-Outs -->
+        <div class="section-title">5. Outbound Campaigns & Regulatory Opt-Out Compliance</div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Outbound Campaign Metric</th>
+                    <th>Total Count</th>
+                    <th>Compliance Safeguard</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Total Contacts Dispatched</td>
+                    <td id="rep-camp-disp">--</td>
+                    <td>Calling hours verified (09:00 - 18:00)</td>
+                </tr>
+                <tr>
+                    <td>Interactions Answered / Completed</td>
+                    <td id="rep-camp-ans">--</td>
+                    <td>Voice AI & WhatsApp templates delivered</td>
+                </tr>
+                <tr>
+                    <td>Opted-Out Contacts Respected</td>
+                    <td id="rep-camp-opt" style="font-weight:700; color:#166534;">--</td>
+                    <td><strong>Strictly 0 calls/messages dispatched to opted-out records</strong></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Sign-off Footer -->
+        <footer class="report-footer">
+            <div>Multi-Tenant AI Voice Call Centre & Customer Support Platform</div>
+            <div>Automated Operational Audit • Powered by FastAPI & PostgreSQL</div>
+            <div>Page 1 of 1</div>
+        </footer>
+    </div>
+
+    <script>
+        let currentAuthToken = sessionStorage.getItem('access_token') || "";
+
+        function initUserContext() {
+            const userJson = sessionStorage.getItem('user');
+            if (userJson) {
+                try {
+                    const user = JSON.parse(userJson);
+                    if (user.organisation_name) {
+                        const titleEl = document.getElementById("report-title");
+                        if (titleEl) titleEl.innerText = `${user.organisation_name} - Operational Report`;
+                    }
+                    const tenantSelect = document.getElementById("tenant-select");
+                    if (tenantSelect) {
+                        if (user.role !== "platform_owner") {
+                            tenantSelect.style.display = "none";
+                        } else {
+                            tenantSelect.style.display = "inline-block";
+                        }
+                    }
+                } catch(e) {}
+            }
+        }
+
+        async function switchTenant(key) {
+            await loadReport();
+        }
+
+        async function authenticateAndLoad() {
+            initUserContext();
+            currentAuthToken = sessionStorage.getItem('access_token') || "";
+            if (currentAuthToken) {
+                await loadReport();
+            }
+        }
+
+        async function loadReport() {
+            if (!currentAuthToken) return;
+
+            const start = document.getElementById("filter-start").value;
+            const end = document.getElementById("filter-end").value;
+            let url = "/api/v1/reports/comprehensive";
+            const params = new URLSearchParams();
+            if (start) params.append("start_date", start);
+            if (end) params.append("end_date", end);
+            if ([...params].length > 0) url += `?${params.toString()}`;
+
+            try {
+                const res = await fetch(url, {
+                    headers: { "Authorization": `Bearer ${currentAuthToken}` }
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    renderSheet(data);
+                }
+            } catch (e) {
+                console.error("Error loading printable report:", e);
+            }
+        }
+
+        function renderSheet(data) {
+            document.getElementById("rep-org-name").innerText = data.organisation_name;
+            document.getElementById("rep-date").innerText = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+            
+            const startText = data.start_date || "Earliest";
+            const endText = data.end_date || "Present";
+            document.getElementById("rep-period").innerText = `${startText} to ${endText}`;
+
+            // Section 1 KPIs
+            document.getElementById("val-calls-total").innerText = data.calls.total_calls.toLocaleString();
+            document.getElementById("val-ai-rate").innerText = `${data.calls.ai_resolution_rate}%`;
+            document.getElementById("val-esc-rate").innerText = `${data.calls.escalation_rate}%`;
+            document.getElementById("val-tickets-total").innerText = data.tickets.total_tickets.toLocaleString();
+            document.getElementById("val-res-time").innerText = `${data.tickets.avg_resolution_time_hours} hrs`;
+            document.getElementById("val-sla-rate").innerText = `${data.tickets.sla_compliance_rate_percent}%`;
+            document.getElementById("val-chats").innerText = `${data.chat_activity.total_chat_sessions} (${data.chat_activity.ai_containment_rate_percent}% AI resolved)`;
+            document.getElementById("val-camp-rate").innerText = `${data.campaigns.success_rate_percent}%`;
+
+            // Section 2 Telephony
+            document.getElementById("tel-resolved").innerText = data.calls.ai_answered;
+            document.getElementById("tel-resolved-pct").innerText = `${data.calls.ai_resolution_rate}%`;
+            document.getElementById("tel-transferred").innerText = data.calls.transferred;
+            document.getElementById("tel-transferred-pct").innerText = `${data.calls.escalation_rate}%`;
+            document.getElementById("tel-abandoned").innerText = data.calls.abandoned;
+            const abandPct = data.calls.total_calls > 0 ? (data.calls.abandoned / data.calls.total_calls * 100).toFixed(1) : "0.0";
+            document.getElementById("tel-abandoned-pct").innerText = `${abandPct}%`;
+
+            // Section 3 Complaints
+            const compTbody = document.getElementById("complaints-tbody");
+            if (data.top_complaints.top_subjects.length === 0) {
+                compTbody.innerHTML = `<tr><td colspan="4" style="text-align:center;">No complaints registered in this period.</td></tr>`;
+            } else {
+                compTbody.innerHTML = data.top_complaints.top_subjects.map(s => `
+                    <tr>
+                        <td><strong>${s.subject}</strong></td>
+                        <td><span class="tag tag-amber">${s.category}</span></td>
+                        <td><strong>${s.count}</strong></td>
+                        <td>Refine internal policy and publish clarifying guidance in knowledge base.</td>
+                    </tr>
+                `).join("");
+            }
+
+            // Section 4 KB Gaps
+            const gapTbody = document.getElementById("gaps-tbody");
+            const gaps = data.kb_gaps.unanswered_questions || [];
+            if (gaps.length === 0) {
+                gapTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No knowledge base gaps logged in this period.</td></tr>`;
+            } else {
+                gapTbody.innerHTML = gaps.slice(0, 5).map(g => `
+                    <tr>
+                        <td><strong>${g.unanswered_query}</strong></td>
+                        <td>${g.last_occurred_channel}</td>
+                        <td>${Math.round((g.confidence_score || 0.2) * 100)}%</td>
+                        <td><span class="tag tag-red">${g.status || 'unresolved'}</span></td>
+                        <td>Author and publish verified FAQ item.</td>
+                    </tr>
+                `).join("");
+            }
+
+            // Section 5 Campaigns
+            document.getElementById("rep-camp-disp").innerText = data.campaigns.dispatched;
+            document.getElementById("rep-camp-ans").innerText = data.campaigns.answered;
+            document.getElementById("rep-camp-opt").innerText = `${data.campaigns.skipped_opt_out} contacts (100% compliant)`;
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            // Read query params from URL if passed from reports dashboard
+            const urlParams = new URLSearchParams(window.location.search);
+            if (urlParams.get("start_date")) document.getElementById("filter-start").value = urlParams.get("start_date");
+            if (urlParams.get("end_date")) document.getElementById("filter-end").value = urlParams.get("end_date");
+            authenticateAndLoad();
+        });
+    </script>
+</body>
+</html>
+

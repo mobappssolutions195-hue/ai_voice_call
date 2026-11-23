@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platform Owner Console | Multi-Tenant AI Call Centre</title>
+    <script src="/auth.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0b0f19;
+            --bg-card: #111827;
+            --bg-surface: #1f2937;
+            --border-color: #374151;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --purple: #8b5cf6;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg-primary); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
+        
+        /* Top Navigation */
+        .navbar {
+            background: rgba(17, 24, 39, 0.95);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+            padding: 14px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+        .nav-brand { display: flex; align-items: center; gap: 12px; }
+        .nav-badge {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .nav-links { display: flex; gap: 18px; }
+        .nav-link {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            padding: 6px 12px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .nav-link:hover, .nav-link.active { color: #fff; background: var(--bg-surface); }
+
+        /* Main Container */
+        .container { max-width: 1400px; margin: 0 auto; width: 100%; padding: 24px; flex: 1; }
+
+        /* Tabs */
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        /* KPI Grid */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-bottom: 24px; }
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+        .kpi-card::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 3px;
+            background: var(--primary);
+        }
+        .kpi-card.purple::after { background: var(--purple); }
+        .kpi-card.success::after { background: var(--success); }
+        .kpi-card.warning::after { background: var(--warning); }
+        .kpi-title { font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
+        .kpi-value { font-size: 28px; font-weight: 700; color: #fff; }
+        .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; display: flex; align-items: center; gap: 6px; }
+
+        /* Visual Charts Row */
+        .charts-row { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 24px; }
+        .chart-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+        }
+        .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .chart-title { font-size: 15px; font-weight: 600; color: #fff; }
+        canvas { width: 100% !important; height: 260px !important; }
+
+        /* Table Card */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 24px;
+        }
+        .card-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .card-title { font-size: 15px; font-weight: 600; color: #fff; }
+        
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { background: #131c2e; padding: 12px 18px; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border-color); }
+        td { padding: 14px 18px; font-size: 13px; border-bottom: 1px solid var(--border-color); color: #e5e7eb; }
+        tr:hover { background: rgba(31, 41, 55, 0.4); }
+
+        /* Badges */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .badge-active, .badge-paid { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .badge-suspended, .badge-overdue { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .badge-pending { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+
+        /* Progress Bar */
+        .prog-wrap { width: 100%; max-width: 160px; background: #374151; height: 8px; border-radius: 4px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+        .prog-bar { height: 100%; background: var(--primary); border-radius: 4px; }
+        .prog-bar.warn { background: var(--warning); }
+        .prog-bar.danger { background: var(--danger); }
+
+        /* Buttons */
+        .btn {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn:hover { background: var(--primary-hover); }
+        .btn-sm { padding: 5px 10px; font-size: 11px; }
+        .btn-outline { background: transparent; border: 1px solid var(--border-color); color: #e5e7eb; }
+        .btn-outline:hover { background: var(--bg-surface); }
+        .btn-danger { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+        .btn-danger:hover { background: #ef4444; color: #fff; }
+        .btn-success { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+        .btn-success:hover { background: #10b981; color: #fff; }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            width: 90%;
+            max-width: 580px;
+            padding: 24px;
+        }
+        .modal-title { font-size: 17px; font-weight: 700; color: #fff; margin-bottom: 16px; }
+        .form-group { margin-bottom: 16px; }
+        .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+        .form-input {
+            width: 100%;
+            background: #1f2937;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px 12px;
+            font-size: 13px;
+            color: #fff;
+        }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+        /* Wizard Component */
+        .wizard-steps { display: flex; justify-content: space-between; margin-bottom: 22px; position: relative; }
+        .wizard-steps::before { content: ''; position: absolute; top: 15px; left: 24px; right: 24px; height: 2px; background: #374151; z-index: 1; }
+        .wizard-step { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: default; }
+        .wizard-circle { width: 32px; height: 32px; border-radius: 50%; background: #1f2937; border: 2px solid #374151; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #9ca3af; transition: all 0.2s; }
+        .wizard-step.active .wizard-circle { background: #7c3aed; border-color: #a78bfa; color: #fff; box-shadow: 0 0 12px rgba(124, 58, 237, 0.4); }
+        .wizard-step.completed .wizard-circle { background: #10b981; border-color: #34d399; color: #fff; }
+        .wizard-step-label { font-size: 11px; font-weight: 600; color: #9ca3af; }
+        .wizard-step.active .wizard-step-label { color: #fff; }
+        .wizard-pane { display: none; }
+        .wizard-pane.active { display: block; animation: fadeIn 0.2s ease-out; }
+
+        /* Health Grid */
+        .health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+        .health-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 18px;
+        }
+        .health-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .health-card-title { font-size: 14px; font-weight: 600; color: #fff; }
+        .health-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(55, 65, 81, 0.5); font-size: 13px; }
+        .health-item:last-child { border-bottom: none; }
+        .health-label { color: var(--text-muted); }
+        .health-val { font-weight: 600; }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-brand">
+            <span class="nav-badge">Platform Owner</span>
+            <span style="font-weight: 700; font-size: 16px;">Enterprise Call Centre Admin</span>
+        </div>
+        <div class="nav-links">
+            <span class="nav-link active" onclick="switchTab('overview')">Overview</span>
+            <span class="nav-link" onclick="switchTab('organisations')">Organisations & Quotas</span>
+            <span class="nav-link" onclick="switchTab('billing')">Usage & Billing</span>
+            <span class="nav-link" onclick="switchTab('health')">System Health</span>
+            <a href="/reports" class="nav-link" target="_blank">Org Analytics ↗</a>
+        </div>
+        <div>
+            <button class="btn btn-sm btn-outline" onclick="loadAllData()">↻ Refresh Data</button>
+        </div>
+    </nav>
+
+    <div class="container">
+
+        <!-- TAB 1: OVERVIEW -->
+        <div id="tab-overview" class="tab-panel active">
+            <!-- Platform KPIs -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-title">Active Organisations</div>
+                    <div class="kpi-value" id="kpi-active-orgs">--</div>
+                    <div class="kpi-sub" id="kpi-total-orgs">Across platform</div>
+                </div>
+                <div class="kpi-card purple">
+                    <div class="kpi-title">Total Processed Calls</div>
+                    <div class="kpi-value" id="kpi-total-calls">--</div>
+                    <div class="kpi-sub" id="kpi-resolution-rate">AI Resolution: --%</div>
+                </div>
+                <div class="kpi-card success">
+                    <div class="kpi-title">Platform AI Minutes Used</div>
+                    <div class="kpi-value" id="kpi-ai-minutes">--</div>
+                    <div class="kpi-sub" id="kpi-quota-sub">Quota: --</div>
+                </div>
+                <div class="kpi-card warning">
+                    <div class="kpi-title">Total Tickets Logged</div>
+                    <div class="kpi-value" id="kpi-total-tickets">--</div>
+                    <div class="kpi-sub" id="kpi-chats-sub">Total Chats: --</div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="charts-row">
+                <div class="chart-box">
+                    <div class="chart-header">
+                        <div class="chart-title">AI Voice & Chat Minutes: Usage vs Monthly Quota</div>
+                    </div>
+                    <canvas id="chart-quota"></canvas>
+                </div>
+                <div class="chart-box">
+                    <div class="chart-header">
+                        <div class="chart-title">Platform-Wide Call Outcomes</div>
+                    </div>
+                    <canvas id="chart-outcomes"></canvas>
+                </div>
+            </div>
+
+            <!-- Quick Org Table -->
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Tenant Organisations Overview</div>
+                    <button class="btn btn-sm" onclick="switchTab('organisations')">Manage All Organisations</button>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Organisation</th>
+                                <th>Status</th>
+                                <th>AI Minutes Quota</th>
+                                <th>Max Concurrent Calls</th>
+                                <th>Calls</th>
+                                <th>Billing</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="quick-org-table">
+                            <tr><td colspan="7" style="text-align:center;">Loading tenant records...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: ORGANISATIONS & QUOTAS -->
+        <div id="tab-organisations" class="tab-panel">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">All Customer Organisations & Concurrency Quotas</div>
+                    <button class="btn btn-sm" onclick="openNewOrgModal()">+ Onboard New Organisation</button>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tenant Name</th>
+                                <th>Slug</th>
+                                <th>Status</th>
+                                <th>AI Minutes (Used / Quota)</th>
+                                <th>Max Concurrent Calls</th>
+                                <th>Staff Users</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="full-org-table">
+                            <tr><td colspan="7" style="text-align:center;">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: USAGE & BILLING -->
+        <div id="tab-billing" class="tab-panel">
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">Organisation Invoices & Usage Billing Records</div>
+                    <button class="btn btn-sm" onclick="openGenerateInvoiceModal()">+ Generate New Invoice</button>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Invoice #</th>
+                                <th>Organisation</th>
+                                <th>Period</th>
+                                <th>Minutes Used</th>
+                                <th>Calls Processed</th>
+                                <th>Base Fee</th>
+                                <th>Overage Fee</th>
+                                <th>Total Amount</th>
+                                <th>Payment Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="billing-table">
+                            <tr><td colspan="10" style="text-align:center;">Loading billing records...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: SYSTEM HEALTH -->
+        <div id="tab-health" class="tab-panel">
+            <div class="health-grid" id="health-grid">
+                <div class="health-card">
+                    <div class="health-card-header">
+                        <div class="health-card-title">Core Infrastructure</div>
+                        <span class="badge badge-active" id="h-db-badge">Checking...</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">Database Connection:</span>
+                        <span class="health-val" id="h-db-status">PostgreSQL</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">Query Roundtrip Latency:</span>
+                        <span class="health-val" id="h-db-lat">-- ms</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">pgvector Extension:</span>
+                        <span class="health-val" style="color:var(--success);">Active (1536-dim)</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">System Uptime:</span>
+                        <span class="health-val">99.98%</span>
+                    </div>
+                </div>
+
+                <div class="health-card">
+                    <div class="health-card-header">
+                        <div class="health-card-title">Pluggable Adapter Interfaces</div>
+                        <span class="badge badge-active">Operational</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">Telephony Adapter:</span>
+                        <span class="health-val" style="color:var(--success);">MockTelephonyAdapter</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">WhatsApp Cloud API:</span>
+                        <span class="health-val" style="color:var(--success);">MockWhatsAppAdapter</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">LLM RAG Orchestrator:</span>
+                        <span class="health-val" style="color:var(--success);">MockLLMAdapter</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">Avg Voice Speech Latency:</span>
+                        <span class="health-val" id="h-llm-lat">&lt; 1200 ms</span>
+                    </div>
+                </div>
+
+                <div class="health-card">
+                    <div class="health-card-header">
+                        <div class="health-card-title">Live Channel Capacity</div>
+                        <span class="badge badge-active">Live</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">Active Concurrent Calls:</span>
+                        <span class="health-val" id="h-active-calls">--</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">Calls in Queue:</span>
+                        <span class="health-val" id="h-queued-calls">--</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">Active Chat Sessions:</span>
+                        <span class="health-val" id="h-active-chats">--</span>
+                    </div>
+                    <div class="health-item">
+                        <span class="health-label">Logged-In Human Agents:</span>
+                        <span class="health-val" id="h-avail-agents">--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Edit Limits Modal -->
+    <div class="modal-overlay" id="limits-modal">
+        <div class="modal-box">
+            <div class="modal-title" id="modal-org-title">Update Organisation Limits</div>
+            <input type="hidden" id="edit-org-id">
+            <div class="form-group">
+                <label class="form-label">Max Concurrent Calls Capacity</label>
+                <input type="number" class="form-input" id="edit-max-calls" min="1" max="500">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Monthly AI Voice & Chat Minutes Quota</label>
+                <input type="number" class="form-input" id="edit-minutes-quota" min="100" step="500">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-outline" onclick="closeLimitsModal()">Cancel</button>
+                <button class="btn" onclick="saveLimits()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generate Invoice Modal -->
+    <div class="modal-overlay" id="invoice-modal">
+        <div class="modal-box">
+            <div class="modal-title">Generate Billing Invoice</div>
+            <div class="form-group">
+                <label class="form-label">Select Tenant Organisation</label>
+                <select class="form-input" id="inv-org-select"></select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Billing Period (YYYY-MM)</label>
+                <input type="text" class="form-input" id="inv-period" value="2026-11">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Base Subscription Fee ($)</label>
+                <input type="number" class="form-input" id="inv-base-fee" value="299.0" step="10">
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-outline" onclick="closeInvoiceModal()">Cancel</button>
+                <button class="btn" onclick="submitGenerateInvoice()">Generate Invoice</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4-Step Onboard Org Wizard Modal -->
+    <div class="modal-overlay" id="new-org-modal">
+        <div class="modal-box" style="max-width: 600px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <div class="modal-title" style="margin-bottom:0;">Onboard Organisation Wizard</div>
+                <button type="button" onclick="closeNewOrgModal()" style="background:transparent; border:none; color:#9ca3af; font-size:18px; cursor:pointer;">&times;</button>
+            </div>
+
+            <!-- Stepper Progress Header -->
+            <div class="wizard-steps" id="wizard-steps-header">
+                <div class="wizard-step active" id="step-indicator-1" onclick="goToStep(1)">
+                    <div class="wizard-circle">1</div>
+                    <div class="wizard-step-label">Company</div>
+                </div>
+                <div class="wizard-step" id="step-indicator-2" onclick="goToStep(2)">
+                    <div class="wizard-circle">2</div>
+                    <div class="wizard-step-label">Branding</div>
+                </div>
+                <div class="wizard-step" id="step-indicator-3" onclick="goToStep(3)">
+                    <div class="wizard-circle">3</div>
+                    <div class="wizard-step-label">Limits</div>
+                </div>
+                <div class="wizard-step" id="step-indicator-4" onclick="goToStep(4)">
+                    <div class="wizard-circle">4</div>
+                    <div class="wizard-step-label">Admin</div>
+                </div>
+            </div>
+
+            <!-- Wizard Error Banner -->
+            <div id="wizard-error" style="display:none; padding:10px 14px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); border-radius:8px; color:#fca5a5; font-size:13px; margin-bottom:14px;"></div>
+
+            <!-- STEP 1: General & Locale -->
+            <div class="wizard-pane active" id="wizard-pane-1">
+                <div class="form-group">
+                    <label class="form-label">Company Legal Name *</label>
+                    <input type="text" class="form-input" id="wiz-name" placeholder="e.g. Metro Transit" oninput="autoSuggestSlug()">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Company URL Slug (Unique Identifier) *</label>
+                    <input type="text" class="form-input" id="wiz-slug" placeholder="e.g. metro-transit">
+                    <div style="font-size:11px; color:#9ca3af; margin-top:4px;">Used for tenant portal: <code>/c/&lt;slug&gt;/login</code></div>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                    <div class="form-group">
+                        <label class="form-label">Timezone *</label>
+                        <select class="form-input" id="wiz-timezone">
+                            <option value="Asia/Kolkata">Asia/Kolkata (IST +5:30)</option>
+                            <option value="UTC">UTC (+0:00)</option>
+                            <option value="America/New_York">America/New_York (EST -5:00)</option>
+                            <option value="America/Los_Angeles">America/Los_Angeles (PST -8:00)</option>
+                            <option value="Europe/London">Europe/London (GMT/BST)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Supported Languages</label>
+                        <input type="text" class="form-input" id="wiz-languages" value="en" placeholder="e.g. en, es">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Operating Calling / Business Hours</label>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <input type="time" class="form-input" id="wiz-hours-start" value="09:00" style="width:140px;">
+                        <span style="color:#9ca3af;">to</span>
+                        <input type="time" class="form-input" id="wiz-hours-end" value="18:00" style="width:140px;">
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 2: Branding & Voice -->
+            <div class="wizard-pane" id="wizard-pane-2">
+                <div class="form-group">
+                    <label class="form-label">Company Logo URL</label>
+                    <input type="text" class="form-input" id="wiz-logo" placeholder="https://example.com/logo.png">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Primary Brand Colour</label>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <input type="color" id="wiz-color" value="#2563eb" style="width:48px; height:38px; border:none; border-radius:6px; cursor:pointer; background:none;" onchange="document.getElementById('wiz-color-hex').value = this.value">
+                        <input type="text" class="form-input" id="wiz-color-hex" value="#2563eb" style="width:120px;" oninput="document.getElementById('wiz-color').value = this.value">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">AI Greeting Speech / Text</label>
+                    <input type="text" class="form-input" id="wiz-greeting" placeholder="Thank you for calling. How may I assist you today?">
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
+                    <div class="form-group">
+                        <label class="form-label">AI Voice Persona</label>
+                        <select class="form-input" id="wiz-voice">
+                            <option value="aura-asteria-en">Aura Asteria (Warm &amp; Professional)</option>
+                            <option value="aura-luna-en">Aura Luna (Calm &amp; Reassuring)</option>
+                            <option value="aura-zeus-en">Aura Zeus (Authoritative &amp; Direct)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Outbound / Inbound Phone Numbers</label>
+                        <input type="text" class="form-input" id="wiz-phones" placeholder="+1-800-555-0199">
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 3: Quotas & Limits -->
+            <div class="wizard-pane" id="wizard-pane-3">
+                <div class="form-group">
+                    <label class="form-label">Max Concurrent Calls Capacity *</label>
+                    <input type="number" class="form-input" id="wiz-calls" value="15" min="1" max="500">
+                    <div style="font-size:11px; color:#9ca3af; margin-top:4px;">Calls exceeding this quota will receive a polite busy response (HTTP 429).</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Monthly AI Voice &amp; Chat Minutes Quota *</label>
+                    <input type="number" class="form-input" id="wiz-quota" value="5000" min="100" step="500">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Daily Outbound Messaging Limit</label>
+                    <input type="number" class="form-input" id="wiz-messaging" value="1000" min="10">
+                </div>
+            </div>
+
+            <!-- STEP 4: First Company Admin -->
+            <div class="wizard-pane" id="wizard-pane-4">
+                <div class="form-group">
+                    <label class="form-label">Administrator Full Name *</label>
+                    <input type="text" class="form-input" id="wiz-admin-name" placeholder="e.g. John Doe">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Administrator Work Email *</label>
+                    <input type="email" class="form-input" id="wiz-admin-email" placeholder="e.g. admin@metrotransit.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Temporary Password *</label>
+                    <div style="display:flex; gap:8px;">
+                        <input type="text" class="form-input" id="wiz-admin-password" value="MetroPass123!" style="flex:1;">
+                        <button type="button" class="btn btn-outline" onclick="generateTempPassword()">Generate</button>
+                    </div>
+                    <div style="font-size:11px; color:#fbbf24; margin-top:4px;">⚠️ User will be forced to change this password on their first login.</div>
+                </div>
+            </div>
+
+            <!-- SUCCESS PANE -->
+            <div class="wizard-pane" id="wizard-pane-success" style="text-align:center; padding:10px 0;">
+                <div style="font-size:44px; margin-bottom:10px;">🎉</div>
+                <div style="font-size:18px; font-weight:700; color:#fff; margin-bottom:6px;">Organisation Successfully Onboarded!</div>
+                <p style="font-size:13px; color:#9ca3af; margin-bottom:18px;" id="wiz-success-desc">The organisation, default departments, categories, and administrator have been provisioned.</p>
+
+                <div style="background:#111827; border:1px solid #1f2937; border-radius:10px; padding:14px; text-align:left; margin-bottom:18px;">
+                    <div style="font-size:11px; font-weight:600; color:#9ca3af; text-transform:uppercase; margin-bottom:6px;">Company Login URL:</div>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="text" id="wiz-login-url-display" class="form-input" readonly style="font-family:monospace; background:#0d131f; color:#38bdf8;">
+                        <button type="button" class="btn btn-sm" id="btn-copy-url" onclick="copyLoginUrl()">📋 Copy</button>
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:center; gap:10px;">
+                    <a id="wiz-open-login-btn" href="#" target="_blank" class="btn btn-outline" style="text-decoration:none; display:inline-flex; align-items:center; gap:6px;">🚀 Open Login Page</a>
+                    <button type="button" class="btn" onclick="finishWizard()">Done</button>
+                </div>
+            </div>
+
+            <!-- Wizard Navigation Buttons -->
+            <div class="modal-actions" id="wizard-nav-actions">
+                <button type="button" class="btn btn-outline" id="wiz-btn-prev" onclick="wizardPrev()" style="display:none;">← Previous</button>
+                <button type="button" class="btn btn-outline" id="wiz-btn-cancel" onclick="closeNewOrgModal()">Cancel</button>
+                <button type="button" class="btn" id="wiz-btn-next" onclick="wizardNext()">Next →</button>
+                <button type="button" class="btn" id="wiz-btn-submit" onclick="submitOnboardingWizard()" style="display:none; background:linear-gradient(135deg,#7c3aed,#2563eb);">Create &amp; Provision Organisation</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let platformToken = "";
+        let currentOrgs = [];
+
+        async function initAuth() {
+            const stored = sessionStorage.getItem("access_token");
+            if (stored) {
+                platformToken = stored;
+                loadAllData();
+                return;
+            }
+            try {
+                const res = await fetch("/api/v1/auth/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: "username=owner@callcentre.platform&password=OwnerPass123!&portal=platform"
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    platformToken = data.access_token;
+                    sessionStorage.setItem("access_token", platformToken);
+                    loadAllData();
+                } else {
+                    console.error("Auth failed");
+                }
+            } catch (e) {
+                console.error("Error logging in:", e);
+            }
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+            document.querySelectorAll(".nav-link").forEach(l => l.classList.remove("active"));
+            
+            const target = document.getElementById("tab-" + tabId);
+            if (target) target.classList.add("active");
+
+            const links = document.querySelectorAll(".nav-link");
+            links.forEach(l => {
+                if (l.innerText.toLowerCase().includes(tabId)) l.classList.add("active");
+            });
+
+            if (tabId === "overview") drawCharts();
+        }
+
+        async function loadAllData() {
+            if (!platformToken) return;
+            const headers = { "Authorization": `Bearer ${platformToken}` };
+
+            try {
+                // Overview
+                const res = await fetch("/api/v1/admin/overview", { headers });
+                if (res.ok) {
+                    const data = await res.json();
+                    renderOverview(data);
+                }
+
+                // Billing
+                const bRes = await fetch("/api/v1/admin/billing", { headers });
+                if (bRes.ok) {
+                    const bills = await bRes.json();
+                    renderBilling(bills);
+                }
+
+                // Health
+                const hRes = await fetch("/api/v1/admin/system-health", { headers });
+                if (hRes.ok) {
+                    const health = await hRes.json();
+                    renderHealth(health);
+                }
+            } catch (e) {
+                console.error("Error loading platform data:", e);
+            }
+        }
+
+        function renderOverview(data) {
+            currentOrgs = data.organisations || [];
+            document.getElementById("kpi-active-orgs").innerText = `${data.active_organisations} / ${data.total_organisations}`;
+            document.getElementById("kpi-total-calls").innerText = data.total_calls_processed_platform_wide.toLocaleString();
+            document.getElementById("kpi-resolution-rate").innerText = `AI Resolution: ${data.call_outcomes.ai_resolution_rate}%`;
+            document.getElementById("kpi-ai-minutes").innerText = data.total_ai_minutes_used.toLocaleString();
+            document.getElementById("kpi-quota-sub").innerText = `Total Quota: ${data.total_ai_minutes_quota.toLocaleString()} mins`;
+            document.getElementById("kpi-total-tickets").innerText = data.total_tickets_logged.toLocaleString();
+            document.getElementById("kpi-chats-sub").innerText = `Total Chats: ${data.total_chats_processed || 0}`;
+
+            // Populate Quick Org Table
+            const tbody = document.getElementById("quick-org-table");
+            const fullTbody = document.getElementById("full-org-table");
+            const orgSelect = document.getElementById("inv-org-select");
+
+            tbody.innerHTML = "";
+            fullTbody.innerHTML = "";
+            orgSelect.innerHTML = "";
+
+            currentOrgs.forEach(org => {
+                // Option in billing modal
+                const opt = document.createElement("option");
+                opt.value = org.id;
+                opt.innerText = org.name;
+                orgSelect.appendChild(opt);
+
+                const statusBadge = org.is_active 
+                    ? `<span class="badge badge-active">● Active</span>` 
+                    : `<span class="badge badge-suspended">● Suspended</span>`;
+
+                const billBadge = `<span class="badge badge-${org.billing_status}">${org.billing_status}</span>`;
+
+                const progClass = org.usage_percent > 90 ? "danger" : (org.usage_percent > 70 ? "warn" : "");
+
+                const rowHtml = `
+                    <tr>
+                        <td><strong>${org.name}</strong><br><small style="color:var(--text-muted)">${org.slug}</small></td>
+                        <td>${statusBadge}</td>
+                        <td>
+                            <div class="prog-wrap"><div class="prog-bar ${progClass}" style="width:${Math.min(100, org.usage_percent)}%"></div></div>
+                            ${org.ai_minutes_used.toLocaleString()} / ${org.ai_minutes_quota.toLocaleString()} mins (${org.usage_percent}%)
+                        </td>
+                        <td>${org.max_concurrent_calls} channels</td>
+                        <td>${org.total_calls} calls</td>
+                        <td>${billBadge}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline" onclick="openLimitsModal('${org.id}')">Edit Limits</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += rowHtml;
+
+                // Full Org Table Row
+                const toggleBtn = org.is_active
+                    ? `<button class="btn btn-sm btn-danger" onclick="toggleOrgStatus('${org.id}')">Suspend</button>`
+                    : `<button class="btn btn-sm btn-success" onclick="toggleOrgStatus('${org.id}')">Activate</button>`;
+
+                const fullRowHtml = `
+                    <tr>
+                        <td><strong>${org.name}</strong></td>
+                        <td><code>${org.slug}</code></td>
+                        <td>${statusBadge}</td>
+                        <td>
+                            <div class="prog-wrap"><div class="prog-bar ${progClass}" style="width:${Math.min(100, org.usage_percent)}%"></div></div>
+                            ${org.ai_minutes_used.toLocaleString()} / ${org.ai_minutes_quota.toLocaleString()} (${org.usage_percent}%)
+                        </td>
+                        <td>${org.max_concurrent_calls} concurrent calls</td>
+                        <td>${org.user_count} staff users</td>
+                        <td>
+                            <div style="display:flex; gap:6px;">
+                                <button class="btn btn-sm btn-outline" onclick="openLimitsModal('${org.id}')">Edit Limits</button>
+                                ${toggleBtn}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                fullTbody.innerHTML += fullRowHtml;
+            });
+
+            drawCharts(data);
+        }
+
+        function renderBilling(records) {
+            const tbody = document.getElementById("billing-table");
+            if (!records || records.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;">No invoices generated yet. Click "+ Generate New Invoice"</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = "";
+            records.forEach(r => {
+                const statusBadge = `<span class="badge badge-${r.payment_status}">${r.payment_status.toUpperCase()}</span>`;
+                const payAction = r.payment_status !== "paid"
+                    ? `<button class="btn btn-sm btn-success" onclick="markPaid('${r.id}')">Mark Paid</button>`
+                    : `<span style="color:var(--success); font-size:12px;">✓ Settled</span>`;
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td><strong>${r.invoice_number}</strong></td>
+                        <td>${r.organisation_name}</td>
+                        <td>${r.billing_period}</td>
+                        <td>${r.ai_minutes_consumed.toLocaleString()} mins</td>
+                        <td>${r.calls_processed}</td>
+                        <td>$${r.base_fee.toFixed(2)}</td>
+                        <td>$${r.overage_fee.toFixed(2)}</td>
+                        <td><strong>$${r.total_amount.toFixed(2)}</strong></td>
+                        <td>${statusBadge}</td>
+                        <td>${payAction}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        function renderHealth(health) {
+            document.getElementById("h-db-badge").innerText = health.database.status;
+            document.getElementById("h-db-lat").innerText = `${health.database.latency_ms} ms`;
+            document.getElementById("h-active-calls").innerText = health.active_resources.active_calls_in_progress;
+            document.getElementById("h-queued-calls").innerText = health.active_resources.calls_in_queue;
+            document.getElementById("h-active-chats").innerText = health.active_resources.active_chat_sessions;
+            document.getElementById("h-avail-agents").innerText = health.active_resources.available_human_agents;
+        }
+
+        // Custom High-DPI Canvas Charts (Self-Contained, zero external script dependencies)
+        function drawCharts(data) {
+            const orgs = (data && data.organisations) ? data.organisations : currentOrgs;
+            if (!orgs || orgs.length === 0) return;
+
+            // 1. Quota Bar Chart
+            const canvasBar = document.getElementById("chart-quota");
+            if (canvasBar) {
+                const ctx = canvasBar.getContext("2d");
+                const dpr = window.devicePixelRatio || 1;
+                canvasBar.width = canvasBar.clientWidth * dpr;
+                canvasBar.height = 260 * dpr;
+                ctx.scale(dpr, dpr);
+                const w = canvasBar.clientWidth;
+                const h = 260;
+
+                ctx.clearRect(0, 0, w, h);
+
+                const barWidth = 36;
+                const gap = 80;
+                const startX = 60;
+                const maxVal = Math.max(...orgs.map(o => o.ai_minutes_quota), 10000);
+
+                orgs.forEach((o, i) => {
+                    const x = startX + i * (barWidth * 2 + gap);
+                    const quotaH = (o.ai_minutes_quota / maxVal) * (h - 80);
+                    const usedH = (o.ai_minutes_used / maxVal) * (h - 80);
+
+                    // Quota bar (background)
+                    ctx.fillStyle = "#374151";
+                    ctx.fillRect(x, h - 40 - quotaH, barWidth, quotaH);
+
+                    // Used bar (accent)
+                    ctx.fillStyle = o.usage_percent > 90 ? "#ef4444" : "#3b82f6";
+                    ctx.fillRect(x + barWidth + 4, h - 40 - usedH, barWidth, usedH);
+
+                    // Label
+                    ctx.fillStyle = "#9ca3af";
+                    ctx.font = "11px Inter, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillText(o.name.split(" ")[0], x + barWidth, h - 16);
+
+                    // Values
+                    ctx.fillStyle = "#fff";
+                    ctx.font = "10px Inter, sans-serif";
+                    ctx.fillText(`${o.ai_minutes_used}m`, x + barWidth + 22, h - 44 - usedH);
+                });
+
+                // Legend
+                ctx.fillStyle = "#374151";
+                ctx.fillRect(w - 180, 15, 12, 12);
+                ctx.fillStyle = "#9ca3af";
+                ctx.font = "11px Inter";
+                ctx.textAlign = "left";
+                ctx.fillText("Quota", w - 160, 25);
+
+                ctx.fillStyle = "#3b82f6";
+                ctx.fillRect(w - 100, 15, 12, 12);
+                ctx.fillStyle = "#9ca3af";
+                ctx.fillText("Used", w - 80, 25);
+            }
+
+            // 2. Donut Chart for Call Outcomes
+            const canvasDonut = document.getElementById("chart-outcomes");
+            if (canvasDonut && data && data.call_outcomes) {
+                const ctx = canvasDonut.getContext("2d");
+                const dpr = window.devicePixelRatio || 1;
+                canvasDonut.width = canvasDonut.clientWidth * dpr;
+                canvasDonut.height = 260 * dpr;
+                ctx.scale(dpr, dpr);
+                const w = canvasDonut.clientWidth;
+                const h = 260;
+
+                ctx.clearRect(0, 0, w, h);
+
+                const resolved = data.call_outcomes.ai_resolved || 24;
+                const transferred = data.call_outcomes.transferred || 4;
+                const abandoned = data.call_outcomes.abandoned || 2;
+                const total = resolved + transferred + abandoned;
+
+                const cx = w / 2;
+                const cy = h / 2 - 10;
+                const radius = 65;
+                const innerRadius = 45;
+
+                const slices = [
+                    { val: resolved, color: "#10b981", label: "AI Resolved" },
+                    { val: transferred, color: "#f59e0b", label: "Transferred" },
+                    { val: abandoned, color: "#ef4444", label: "Abandoned" }
+                ];
+
+                let currentAngle = -0.5 * Math.PI;
+                slices.forEach(s => {
+                    const sliceAngle = (s.val / total) * 2 * Math.PI;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, radius, currentAngle, currentAngle + sliceAngle);
+                    ctx.arc(cx, cy, innerRadius, currentAngle + sliceAngle, currentAngle, true);
+                    ctx.closePath();
+                    ctx.fillStyle = s.color;
+                    ctx.fill();
+                    currentAngle += sliceAngle;
+                });
+
+                // Center text
+                ctx.fillStyle = "#fff";
+                ctx.font = "bold 18px Inter";
+                ctx.textAlign = "center";
+                ctx.fillText(`${data.call_outcomes.ai_resolution_rate}%`, cx, cy + 6);
+                ctx.font = "10px Inter";
+                ctx.fillStyle = "#9ca3af";
+                ctx.fillText("AI Resolved", cx, cy + 22);
+
+                // Legend
+                let legX = 30;
+                slices.forEach(s => {
+                    ctx.fillStyle = s.color;
+                    ctx.fillRect(legX, h - 22, 10, 10);
+                    ctx.fillStyle = "#9ca3af";
+                    ctx.font = "11px Inter";
+                    ctx.textAlign = "left";
+                    ctx.fillText(`${s.label}: ${s.val}`, legX + 16, h - 14);
+                    legX += 100;
+                });
+            }
+        }
+
+        // Modal Handlers
+        function openLimitsModal(orgId) {
+            const org = currentOrgs.find(o => o.id === orgId);
+            if (!org) return;
+            document.getElementById("edit-org-id").value = org.id;
+            document.getElementById("modal-org-title").innerText = `Update Limits: ${org.name}`;
+            document.getElementById("edit-max-calls").value = org.max_concurrent_calls;
+            document.getElementById("edit-minutes-quota").value = org.ai_minutes_quota;
+            document.getElementById("limits-modal").style.display = "flex";
+        }
+
+        function closeLimitsModal() {
+            document.getElementById("limits-modal").style.display = "none";
+        }
+
+        async function saveLimits() {
+            const orgId = document.getElementById("edit-org-id").value;
+            const maxCalls = parseInt(document.getElementById("edit-max-calls").value, 10);
+            const quota = parseInt(document.getElementById("edit-minutes-quota").value, 10);
+
+            try {
+                const res = await fetch(`/api/v1/admin/organisations/${orgId}/limits`, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${platformToken}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        max_concurrent_calls: maxCalls,
+                        ai_minutes_quota: quota
+                    })
+                });
+                if (res.ok) {
+                    closeLimitsModal();
+                    loadAllData();
+                } else {
+                    alert("Failed to update limits");
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function toggleOrgStatus(orgId) {
+            try {
+                const res = await fetch(`/api/v1/admin/tenant/${orgId}/toggle-status`, {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${platformToken}` }
+                });
+                if (res.ok) {
+                    loadAllData();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function openGenerateInvoiceModal() {
+            document.getElementById("invoice-modal").style.display = "flex";
+        }
+
+        function closeInvoiceModal() {
+            document.getElementById("invoice-modal").style.display = "none";
+        }
+
+        async function submitGenerateInvoice() {
+            const orgId = document.getElementById("inv-org-select").value;
+            const period = document.getElementById("inv-period").value;
+            const baseFee = parseFloat(document.getElementById("inv-base-fee").value);
+
+            try {
+                const res = await fetch("/api/v1/admin/billing/generate", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${platformToken}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        organisation_id: orgId,
+                        billing_period: period,
+                        base_fee: baseFee
+                    })
+                });
+                if (res.ok) {
+                    closeInvoiceModal();
+                    loadAllData();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function markPaid(recordId) {
+            try {
+                const res = await fetch(`/api/v1/admin/billing/${recordId}/status`, {
+                    method: "PATCH",
+                    headers: {
+                        "Authorization": `Bearer ${platformToken}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ payment_status: "paid" })
+                });
+                if (res.ok) {
+                    loadAllData();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        let currentWizardStep = 1;
+
+        function openNewOrgModal() {
+            currentWizardStep = 1;
+            goToStep(1);
+            document.getElementById("wizard-error").style.display = "none";
+            document.getElementById("wizard-nav-actions").style.display = "flex";
+            document.getElementById("wizard-steps-header").style.display = "flex";
+            document.getElementById("new-org-modal").style.display = "flex";
+        }
+
+        function closeNewOrgModal() {
+            document.getElementById("new-org-modal").style.display = "none";
+        }
+
+        function autoSuggestSlug() {
+            const name = document.getElementById("wiz-name").value;
+            const slugInput = document.getElementById("wiz-slug");
+            const cleanSlug = name.toLowerCase()
+                .replace(/[^a-z0-9\s-]/g, "")
+                .trim()
+                .replace(/\s+/g, "-");
+            slugInput.value = cleanSlug;
+        }
+
+        function generateTempPassword() {
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%";
+            let pass = "Temp";
+            for (let i = 0; i < 8; i++) {
+                pass += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            pass += "1!";
+            document.getElementById("wiz-admin-password").value = pass;
+        }
+
+        function goToStep(step) {
+            if (step < 1 || step > 4) return;
+            currentWizardStep = step;
+            document.getElementById("wizard-error").style.display = "none";
+
+            // Update indicators
+            for (let i = 1; i <= 4; i++) {
+                const el = document.getElementById(`step-indicator-${i}`);
+                const pane = document.getElementById(`wizard-pane-${i}`);
+                if (!el || !pane) continue;
+                el.classList.remove("active", "completed");
+                pane.classList.remove("active");
+                if (i < step) el.classList.add("completed");
+                if (i === step) {
+                    el.classList.add("active");
+                    pane.classList.add("active");
+                }
+            }
+            document.getElementById("wizard-pane-success").classList.remove("active");
+
+            // Update action buttons
+            document.getElementById("wiz-btn-prev").style.display = step > 1 ? "inline-block" : "none";
+            document.getElementById("wiz-btn-next").style.display = step < 4 ? "inline-block" : "none";
+            document.getElementById("wiz-btn-submit").style.display = step === 4 ? "inline-block" : "none";
+        }
+
+        function wizardNext() {
+            const err = document.getElementById("wizard-error");
+            err.style.display = "none";
+
+            if (currentWizardStep === 1) {
+                const name = document.getElementById("wiz-name").value.trim();
+                const slug = document.getElementById("wiz-slug").value.trim();
+                if (!name || !slug) {
+                    err.textContent = "Please provide both Company Name and URL Slug.";
+                    err.style.display = "block";
+                    return;
+                }
+            } else if (currentWizardStep === 3) {
+                const calls = parseInt(document.getElementById("wiz-calls").value, 10);
+                const quota = parseInt(document.getElementById("wiz-quota").value, 10);
+                if (isNaN(calls) || calls < 1 || isNaN(quota) || quota < 100) {
+                    err.textContent = "Please enter valid numbers for calls capacity and AI minutes.";
+                    err.style.display = "block";
+                    return;
+                }
+            }
+            goToStep(currentWizardStep + 1);
+        }
+
+        function wizardPrev() {
+            goToStep(currentWizardStep - 1);
+        }
+
+        async function submitOnboardingWizard() {
+            const err = document.getElementById("wizard-error");
+            err.style.display = "none";
+
+            const name = document.getElementById("wiz-name").value.trim();
+            const slug = document.getElementById("wiz-slug").value.trim();
+            const timezone = document.getElementById("wiz-timezone").value;
+            const languages = document.getElementById("wiz-languages").value.split(",").map(s => s.trim()).filter(Boolean);
+            const hoursStart = document.getElementById("wiz-hours-start").value || "09:00";
+            const hoursEnd = document.getElementById("wiz-hours-end").value || "18:00";
+
+            const logo = document.getElementById("wiz-logo").value.trim();
+            const color = document.getElementById("wiz-color-hex").value.trim() || "#2563eb";
+            const greeting = document.getElementById("wiz-greeting").value.trim();
+            const voice = document.getElementById("wiz-voice").value;
+            const phones = document.getElementById("wiz-phones").value.split(",").map(s => s.trim()).filter(Boolean);
+
+            const calls = parseInt(document.getElementById("wiz-calls").value, 10) || 15;
+            const quota = parseInt(document.getElementById("wiz-quota").value, 10) || 5000;
+            const messaging = parseInt(document.getElementById("wiz-messaging").value, 10) || 1000;
+
+            const adminName = document.getElementById("wiz-admin-name").value.trim();
+            const adminEmail = document.getElementById("wiz-admin-email").value.trim();
+            const adminPassword = document.getElementById("wiz-admin-password").value;
+
+            if (!adminName || !adminEmail || !adminPassword) {
+                err.textContent = "Please complete all administrator fields (Full Name, Email, Password).";
+                err.style.display = "block";
+                return;
+            }
+
+            const payload = {
+                name: name,
+                slug: slug,
+                timezone: timezone,
+                languages: languages.length ? languages : ["en"],
+                business_hours: { mon_fri: `${hoursStart}-${hoursEnd}` },
+                logo_url: logo || null,
+                primary_color: color,
+                greeting_text: greeting || null,
+                ai_voice_id: voice,
+                phone_numbers: phones,
+                max_concurrent_calls: calls,
+                ai_minutes_quota: quota,
+                daily_messaging_limit: messaging,
+                admin_full_name: adminName,
+                admin_email: adminEmail,
+                admin_password: adminPassword
+            };
+
+            const submitBtn = document.getElementById("wiz-btn-submit");
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Provisioning Tenant & Admin...";
+
+            try {
+                const res = await fetch("/api/v1/organisations/onboard", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${platformToken}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Create & Provision Organisation";
+
+                if (!res.ok) {
+                    let detail = "Failed to onboard organisation.";
+                    try {
+                        const d = await res.json();
+                        detail = d.detail || detail;
+                    } catch (_) {}
+                    err.textContent = detail;
+                    err.style.display = "block";
+                    return;
+                }
+
+                const data = await res.json();
+
+                // Show success pane
+                for (let i = 1; i <= 4; i++) {
+                    const p = document.getElementById(`wizard-pane-${i}`);
+                    if (p) p.classList.remove("active");
+                }
+                document.getElementById("wizard-steps-header").style.display = "none";
+                document.getElementById("wizard-nav-actions").style.display = "none";
+
+                const fullUrl = `${window.location.origin}${data.login_url}`;
+                document.getElementById("wiz-login-url-display").value = fullUrl;
+                document.getElementById("wiz-open-login-btn").href = data.login_url;
+                document.getElementById("wiz-success-desc").textContent =
+                    `Organisation "${name}" (${slug}) created with 3 default departments, 3 ticket categories, and initial admin "${adminEmail}".`;
+                document.getElementById("wizard-pane-success").classList.add("active");
+
+                // Refresh dashboard table
+                loadAllData();
+
+            } catch (e) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Create & Provision Organisation";
+                err.textContent = "Network error: " + e.message;
+                err.style.display = "block";
+            }
+        }
+
+        function copyLoginUrl() {
+            const input = document.getElementById("wiz-login-url-display");
+            input.select();
+            input.setSelectionRange(0, 99999);
+            navigator.clipboard.writeText(input.value).then(() => {
+                const btn = document.getElementById("btn-copy-url");
+                btn.textContent = "✓ Copied!";
+                setTimeout(() => { btn.textContent = "📋 Copy"; }, 2500);
+            }).catch(() => {
+                document.execCommand("copy");
+                const btn = document.getElementById("btn-copy-url");
+                btn.textContent = "✓ Copied!";
+                setTimeout(() => { btn.textContent = "📋 Copy"; }, 2500);
+            });
+        }
+
+        function finishWizard() {
+            closeNewOrgModal();
+            loadAllData();
+        }
+
+        // Initialize on page load
+        window.addEventListener("DOMContentLoaded", initAuth);
+        window.addEventListener("resize", () => drawCharts());
+    </script>
+</body>
+</html>
+
