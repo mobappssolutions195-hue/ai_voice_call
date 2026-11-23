@@ -681,7 +681,75 @@
         }
 
         function openAddStaffModal() {
-            window.location.href = `/admin?add_staff=${orgId}`;
+            if (!orgData || !orgData.organisation) return;
+            document.getElementById("staff-modal-org-name").value = orgData.organisation.name || "Current Company";
+            document.getElementById("staff-modal-name").value = "";
+            document.getElementById("staff-modal-email").value = "";
+            document.getElementById("staff-modal-password").value = "";
+            document.getElementById("staff-modal-role").value = "agent";
+            document.getElementById("staff-modal-error").style.display = "none";
+            document.getElementById("add-staff-modal").style.display = "flex";
+        }
+
+        function closeAddStaffModal() {
+            document.getElementById("add-staff-modal").style.display = "none";
+        }
+
+        function generateStaffPassword() {
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+            let pwd = "";
+            for (let i = 0; i < 12; i++) {
+                pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            pwd += "1!";
+            document.getElementById("staff-modal-password").value = pwd;
+        }
+
+        async function submitStaffModal() {
+            const err = document.getElementById("staff-modal-error");
+            err.style.display = "none";
+
+            const name = document.getElementById("staff-modal-name").value.trim();
+            const email = document.getElementById("staff-modal-email").value.trim();
+            const role = document.getElementById("staff-modal-role").value;
+            const password = document.getElementById("staff-modal-password").value;
+            const token = sessionStorage.getItem("access_token");
+
+            if (!name || !email || !password) {
+                err.textContent = "Please fill in all fields (Name, Email, Password).";
+                err.style.display = "block";
+                return;
+            }
+
+            try {
+                const res = await fetch("/api/v1/users/", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${token}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        full_name: name,
+                        email: email,
+                        role: role,
+                        password: password,
+                        organisation_id: orgId
+                    })
+                });
+
+                if (res.ok) {
+                    closeAddStaffModal();
+                    showToast("Staff member created successfully!");
+                    loadDetails();
+                } else {
+                    const data = await res.json().catch(() => ({}));
+                    err.textContent = data.detail || "Failed to create staff member.";
+                    err.style.display = "block";
+                }
+            } catch (e) {
+                err.textContent = e.message || "Failed to create staff member.";
+                err.style.display = "block";
+            }
         }
 
         function openSettingsModal() {
@@ -872,7 +940,54 @@
             </div>
         </div>
     </div>
-    </script>
+
+    <!-- Add Staff Modal (Company Details) -->
+    <div class="modal-overlay" id="add-staff-modal">
+        <div class="modal-box" style="max-width: 500px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <div class="modal-title" style="margin-bottom:0;" id="staff-modal-title">Add Staff Member</div>
+                <button type="button" onclick="closeAddStaffModal()" style="background:transparent; border:none; color:#9ca3af; font-size:18px; cursor:pointer;">&times;</button>
+            </div>
+            <div id="staff-modal-error" style="display:none; padding:10px 14px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); border-radius:8px; color:#fca5a5; font-size:13px; margin-bottom:14px;"></div>
+            
+            <div class="form-group" style="margin-bottom:14px;">
+                <label class="form-label">Company</label>
+                <input type="text" class="form-input" id="staff-modal-org-name" readonly style="background:#0b1120; opacity:0.85; color:#93c5fd; font-weight:600;">
+            </div>
+
+            <div class="form-group" style="margin-bottom:14px;">
+                <label class="form-label">Full Name *</label>
+                <input type="text" class="form-input" id="staff-modal-name" placeholder="e.g. Jane Doe">
+            </div>
+
+            <div class="form-group" style="margin-bottom:14px;">
+                <label class="form-label">Work Email Address *</label>
+                <input type="email" class="form-input" id="staff-modal-email" placeholder="e.g. j.doe@company.com">
+            </div>
+
+            <div class="form-group" style="margin-bottom:14px;">
+                <label class="form-label">Staff Role *</label>
+                <select class="form-input" id="staff-modal-role">
+                    <option value="agent">Agent (Handle calls &amp; chats)</option>
+                    <option value="supervisor">Supervisor (Queue monitor &amp; transfers)</option>
+                    <option value="org_admin">Organisation Admin</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="margin-bottom:18px;">
+                <label class="form-label">Temporary Password *</label>
+                <div style="display:flex; gap:8px;">
+                    <input type="text" class="form-input" id="staff-modal-password" placeholder="Temporary password" style="flex:1;">
+                    <button type="button" class="btn btn-outline" onclick="generateStaffPassword()">Generate</button>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline" onclick="closeAddStaffModal()">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btn-save-staff" onclick="submitStaffModal()">Create Staff Member</button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>
 
