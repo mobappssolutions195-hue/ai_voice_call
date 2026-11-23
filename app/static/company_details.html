@@ -236,9 +236,10 @@
                 <div class="header-actions">
                     <button class="btn btn-outline" onclick="copyLoginLink()">🔗 Copy Login Link</button>
                     <button class="btn btn-primary" onclick="openServicesModal()">📡 Edit Services</button>
-                    <button class="btn btn-outline" onclick="openEditLimitsModal()">⚙️ Edit Limits</button>
-                    <button class="btn btn-outline" onclick="openCallSettingsModal()">📞 Call Settings</button>
+                    <button class="btn btn-outline" onclick="openSettingsModal()">⚙️ Settings</button>
                     <button class="btn btn-outline" onclick="openKBModal()">📚 Knowledge Base</button>
+                    <button class="btn btn-outline" onclick="openCategoriesModal()">🏷️ Categories</button>
+                    <button class="btn btn-outline" onclick="openEscalationRulesModal()">⚡ Escalation Rules</button>
                     <button class="btn btn-outline" onclick="openDepartmentsModal()">🏢 Departments</button>
                     <button class="btn btn-outline" onclick="exportCustomerRecords()">📥 Export Customer Records</button>
                     <button class="btn" id="btnToggleStatus" onclick="toggleOrgStatus()">⏸️ Suspend</button>
@@ -681,6 +682,18 @@
 
         function openAddStaffModal() {
             window.location.href = `/admin?add_staff=${orgId}`;
+        }
+
+        function openSettingsModal() {
+            window.location.href = `/admin?settings=${orgId}`;
+        }
+
+        function openCategoriesModal() {
+            window.location.href = `/admin?categories=${orgId}`;
+        }
+
+        function openEscalationRulesModal() {
+            window.location.href = `/admin?escalation=${orgId}`;
         }
 
         function openKBModal() {

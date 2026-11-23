@@ -201,3 +201,67 @@ def test_owner_navigation(client: TestClient):
     assert "Campaigns" not in titles
     assert "Agent Desk and Voice Softphone" not in titles
     assert "Voice Softphone" not in titles
+
+
+def test_voice_only_chat_api_returns_403(client: TestClient):
+    """
+    Sunrise Clinic is voice-only. Chat API must return 403 Forbidden.
+    """
+    token_priya = get_token(client, "priya@sunriseclinic.com", "DemoPass123!")
+    chat_res = client.post(
+        "/api/v1/chat/sessions",
+        headers={"Authorization": f"Bearer {token_priya}"},
+        json={"customer_name": "Test Patient", "channel": "web"}
+    )
+    assert chat_res.status_code == 403
+    assert "chat" in chat_res.json()["detail"].lower()
+
+
+def test_chat_only_voice_api_returns_403(client: TestClient):
+    """
+    QuickCart Store is chat/whatsapp only. Voice API must return 403 Forbidden.
+    """
+    token_rohan = get_token(client, "rohan@quickcart.com", "DemoPass123!")
+    voice_res = client.post(
+        "/api/v1/voice/call/start",
+        headers={"Authorization": f"Bearer {token_rohan}"},
+        json={"caller_number": "+15559876543"}
+    )
+    assert voice_res.status_code == 403
+    assert "voice" in voice_res.json()["detail"].lower()
+
+
+def test_owner_cannot_create_staff_without_company(client: TestClient):
+    """
+    Platform Owner must explicitly provide organisation_id when creating staff (returns 400).
+    """
+    owner_token = get_token(client, "owner@test.com", "Password123!")
+    res = client.post(
+        "/api/v1/users/",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={
+            "full_name": "Unassigned Agent",
+            "email": "unassigned@test.com",
+            "password": "Password123!",
+            "role": "agent",
+            "organisation_id": None
+        }
+    )
+    assert res.status_code == 400
+    assert "organisation_id" in res.json()["detail"].lower() or "company" in res.json()["detail"].lower()
+
+
+def test_admin_tenant_isolation_staff_visibility(client: TestClient):
+    """
+    Admin of one company cannot see another company's staff members.
+    """
+    token_rohan = get_token(client, "rohan@quickcart.com", "DemoPass123!")
+    res = client.get("/api/v1/users/", headers={"Authorization": f"Bearer {token_rohan}"})
+    assert res.status_code == 200
+    users = res.json()
+    emails = [u["email"] for u in users]
+    assert "rohan@quickcart.com" in emails
+    assert "priya@sunriseclinic.com" not in emails
+    assert "amina@sunriseclinic.com" not in emails
+    assert "admin_bank@test.com" not in emails
+
