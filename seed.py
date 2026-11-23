@@ -23,6 +23,7 @@ from datetime import datetime, timezone, timedelta
 
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
+from app.core.config import settings
 from app.core.database import SessionLocal, engine
 from app.models.base import Base
 from app.models.user import User, UserRole

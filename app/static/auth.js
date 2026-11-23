@@ -345,9 +345,25 @@
     const nav = document.createElement('div');
     nav.id = 'platform-universal-nav';
 
+    const currentHash = (window.location.hash || '').replace('#', '');
     const linksHtml = items.map(item => {
-      const itemUrl = item.path.split('#')[0];
-      const isActive = currentPath === itemUrl;
+      const parts = item.path.split('#');
+      const itemUrl = parts[0];
+      const itemHash = parts[1];
+
+      let isActive = false;
+      if (itemHash) {
+        if (currentPath === itemUrl) {
+          if (currentHash) {
+            isActive = (currentHash === itemHash) || (currentHash === 'overview' && itemHash === 'dashboard') || (currentHash === 'health' && itemHash === 'system');
+          } else {
+            isActive = (itemHash === 'overview' || itemHash === 'dashboard');
+          }
+        }
+      } else {
+        isActive = (currentPath === itemUrl);
+      }
+
       const icon = item.icon ? `<span>${item.icon}</span>` : '';
       return `<a href="${item.path}" class="univ-nav-link ${isActive ? 'active' : ''}">${icon}<span>${item.title}</span></a>`;
     }).join('');

@@ -250,26 +250,19 @@
 </head>
 <body>
 
-    <!-- Navigation -->
-    <nav class="navbar">
-        <div class="nav-brand">
-            <span class="nav-badge">Platform Owner</span>
-            <span style="font-weight: 700; font-size: 16px;">Enterprise Call Centre Admin</span>
-        </div>
-        <div class="nav-links">
-            <span class="nav-link active" onclick="switchTab('overview')">Overview</span>
-            <span class="nav-link" onclick="switchTab('organisations')">Organisations & Quotas</span>
-            <span class="nav-link" onclick="switchTab('staff')">All Staff</span>
-            <span class="nav-link" onclick="switchTab('billing')">Usage & Billing</span>
-            <span class="nav-link" onclick="switchTab('health')">System Health</span>
-            <a href="/reports" class="nav-link" target="_blank">Org Analytics ↗</a>
-        </div>
-        <div>
-            <button class="btn btn-sm btn-outline" onclick="loadAllData()">↻ Refresh Data</button>
-        </div>
-    </nav>
+    <div class="container" style="padding-top: 20px;">
 
-    <div class="container">
+        <!-- Platform Action Bar -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; padding:12px 18px; background:var(--bg-surface); border:1px solid var(--border-color); border-radius:10px;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <h2 style="font-size:18px; font-weight:700; color:#fff; margin:0;" id="page-title-badge">Platform Console</h2>
+                <span style="font-size:12px; color:var(--text-muted);">Tenant Organisations, Concurrency &amp; Global Operations</span>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center;">
+                <button class="btn btn-sm btn-outline" onclick="loadAllData()">↻ Refresh Data</button>
+                <button class="btn btn-sm" onclick="openNewOrgModal()">+ Onboard Organisation</button>
+            </div>
+        </div>
 
         <!-- TAB 1: OVERVIEW -->
         <div id="tab-overview" class="tab-panel active">
@@ -508,6 +501,35 @@
                         <span class="health-label">Logged-In Human Agents:</span>
                         <span class="health-val" id="h-avail-agents">--</span>
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 5: AUDIT LOG -->
+        <div id="tab-audit" class="tab-panel">
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Platform-Wide Audit Log</div>
+                        <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">Immutable records of administrative actions, limits updates, and security changes</div>
+                    </div>
+                    <button class="btn btn-sm btn-outline" onclick="loadAuditLogs()">↻ Refresh Log</button>
+                </div>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Organisation</th>
+                                <th>Action</th>
+                                <th>Actor / Email</th>
+                                <th>Changes / Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="audit-table-body">
+                            <tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:20px;">Loading audit logs...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -923,19 +945,84 @@
         }
 
         function switchTab(tabId) {
+            if (tabId === "dashboard") tabId = "overview";
+            if (tabId === "system") tabId = "health";
+
             document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-            document.querySelectorAll(".nav-link").forEach(l => l.classList.remove("active"));
             
             const target = document.getElementById("tab-" + tabId);
             if (target) target.classList.add("active");
 
-            const links = document.querySelectorAll(".nav-link");
-            links.forEach(l => {
-                if (l.innerText.toLowerCase().includes(tabId)) l.classList.add("active");
+            // Update active state in top universal navigation
+            document.querySelectorAll(".univ-nav-link").forEach(l => {
+                const href = l.getAttribute("href") || "";
+                if (href.includes("#" + tabId) || (tabId === "overview" && (href.includes("#overview") || href.includes("#dashboard")))) {
+                    l.classList.add("active");
+                } else if (href.startsWith("/platform-owner#")) {
+                    l.classList.remove("active");
+                }
             });
+
+            // Update page title badge
+            const titleBadge = document.getElementById("page-title-badge");
+            if (titleBadge) {
+                const titles = {
+                    overview: "Platform Dashboard & Overview",
+                    organisations: "Tenant Organisations & Quotas",
+                    staff: "Platform Staff Directory",
+                    billing: "Usage & Billing",
+                    health: "System Health & Infrastructure",
+                    audit: "Immutable Audit Log"
+                };
+                titleBadge.textContent = titles[tabId] || "Platform Console";
+            }
 
             if (tabId === "overview") drawCharts();
             if (tabId === "staff") loadStaffList();
+            if (tabId === "audit") loadAuditLogs();
+        }
+
+        function handleHashChange() {
+            const hash = (window.location.hash || "").replace("#", "") || "overview";
+            switchTab(hash);
+        }
+
+        window.addEventListener("hashchange", handleHashChange);
+        window.addEventListener("DOMContentLoaded", () => {
+            setTimeout(handleHashChange, 150);
+        });
+
+        async function loadAuditLogs() {
+            const tbody = document.getElementById("audit-table-body");
+            if (!tbody || !platformToken) return;
+            try {
+                const res = await fetch("/api/v1/admin/audit-logs", {
+                    headers: { "Authorization": `Bearer ${platformToken}` }
+                });
+                if (res.ok) {
+                    const logs = await res.json();
+                    if (!logs || logs.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:20px;">No audit logs recorded yet.</td></tr>`;
+                        return;
+                    }
+                    tbody.innerHTML = logs.map(l => {
+                        const dateStr = l.created_at ? new Date(l.created_at).toLocaleString() : "--";
+                        const orgName = l.organisation_name || (l.organisation_id ? l.organisation_id.substring(0, 8) + '...' : 'System');
+                        const detailsStr = JSON.stringify(l.new_value || l.details || {});
+                        return `
+                            <tr>
+                                <td style="white-space:nowrap; font-size:12px; color:var(--text-muted);">${dateStr}</td>
+                                <td><strong>${orgName}</strong></td>
+                                <td><span class="badge" style="background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); font-size:11px;">${l.action}</span></td>
+                                <td style="font-size:12px;">${l.actor_email || 'System'}</td>
+                                <td><code style="font-size:11px; background:#1e293b; padding:2px 6px; border-radius:4px; max-width:320px; display:inline-block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(detailsStr)}">${escapeHtml(detailsStr)}</code></td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            } catch(e) {
+                console.error("Failed to load audit logs", e);
+            }
         }
 
         async function loadAllData() {
@@ -1836,6 +1923,17 @@
                 err.style.display = "block";
                 return;
             }
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                err.textContent = "Please enter a valid email address (e.g. name@company.com).";
+                err.style.display = "block";
+                return;
+            }
+            if (password.length < 6) {
+                err.textContent = "Temporary password must be at least 6 characters long.";
+                err.style.display = "block";
+                return;
+            }
 
             try {
                 const res = await fetch("/api/v1/users/", {
@@ -1857,7 +1955,17 @@
                     let detail = "Failed to create staff member.";
                     try {
                         const d = await res.json();
-                        detail = d.detail || detail;
+                        if (Array.isArray(d.detail)) {
+                            detail = d.detail.map(item => {
+                                const f = item.loc && item.loc.length > 0 ? item.loc[item.loc.length - 1] : "";
+                                const fn = f ? f.charAt(0).toUpperCase() + f.slice(1).replace(/_/g, " ") + ": " : "";
+                                return `${fn}${item.msg || JSON.stringify(item)}`;
+                            }).join(" • ");
+                        } else if (typeof d.detail === "string") {
+                            detail = d.detail;
+                        } else if (typeof d.detail === "object") {
+                            detail = JSON.stringify(d.detail);
+                        }
                     } catch (_) {}
                     err.textContent = detail;
                     err.style.display = "block";

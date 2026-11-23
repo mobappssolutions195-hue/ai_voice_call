@@ -846,6 +846,23 @@
             const role = document.getElementById("new-staff-role").value;
             const pass = document.getElementById("new-staff-pass").value;
 
+            if (!name || !email || !pass) {
+                errEl.textContent = "Please fill in all fields (Name, Email, Password).";
+                errEl.style.display = "block";
+                return;
+            }
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                errEl.textContent = "Please enter a valid email address (e.g. name@company.com).";
+                errEl.style.display = "block";
+                return;
+            }
+            if (pass.length < 6) {
+                errEl.textContent = "Password must be at least 6 characters long.";
+                errEl.style.display = "block";
+                return;
+            }
+
             try {
                 const res = await fetch("/api/v1/users/", {
                     method: "POST",
@@ -865,7 +882,17 @@
                     let msg = "Failed to create staff member.";
                     try {
                         const d = await res.json();
-                        msg = d.detail || msg;
+                        if (Array.isArray(d.detail)) {
+                            msg = d.detail.map(item => {
+                                const f = item.loc && item.loc.length > 0 ? item.loc[item.loc.length - 1] : "";
+                                const fn = f ? f.charAt(0).toUpperCase() + f.slice(1).replace(/_/g, " ") + ": " : "";
+                                return `${fn}${item.msg || JSON.stringify(item)}`;
+                            }).join(" • ");
+                        } else if (typeof d.detail === "string") {
+                            msg = d.detail;
+                        } else if (typeof d.detail === "object") {
+                            msg = JSON.stringify(d.detail);
+                        }
                     } catch (_) {}
                     errEl.textContent = msg;
                     errEl.style.display = "block";

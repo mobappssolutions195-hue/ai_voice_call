@@ -720,6 +720,17 @@
                 err.style.display = "block";
                 return;
             }
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                err.textContent = "Please enter a valid email address (e.g. name@company.com).";
+                err.style.display = "block";
+                return;
+            }
+            if (password.length < 6) {
+                err.textContent = "Temporary password must be at least 6 characters long.";
+                err.style.display = "block";
+                return;
+            }
 
             try {
                 const res = await fetch("/api/v1/users/", {
@@ -743,7 +754,19 @@
                     loadDetails();
                 } else {
                     const data = await res.json().catch(() => ({}));
-                    err.textContent = data.detail || "Failed to create staff member.";
+                    let msg = "Failed to create staff member.";
+                    if (Array.isArray(data.detail)) {
+                        msg = data.detail.map(item => {
+                            const f = item.loc && item.loc.length > 0 ? item.loc[item.loc.length - 1] : "";
+                            const fn = f ? f.charAt(0).toUpperCase() + f.slice(1).replace(/_/g, " ") + ": " : "";
+                            return `${fn}${item.msg || JSON.stringify(item)}`;
+                        }).join(" • ");
+                    } else if (typeof data.detail === "string") {
+                        msg = data.detail;
+                    } else if (typeof data.detail === "object") {
+                        msg = JSON.stringify(data.detail);
+                    }
+                    err.textContent = msg;
                     err.style.display = "block";
                 }
             } catch (e) {
