@@ -180,13 +180,11 @@
     const items = (navData && navData.items) || [];
     const isDemo = navData ? navData.demo_mode : false;
 
-    // Hide role/tenant switcher unless DEMO_MODE=true
-    if (!isDemo) {
-      const roleSelectors = document.querySelectorAll('#tenantSelect, #tenant-select, #roleSelect, .tenant-select-group');
-      roleSelectors.forEach(el => {
-        el.style.display = 'none';
-      });
-    }
+    // Show/hide role/tenant switcher based on DEMO_MODE
+    const roleSelectors = document.querySelectorAll('#tenantSelect, #tenant-select, #roleSelect, .tenant-select-group');
+    roleSelectors.forEach(el => {
+      el.style.display = isDemo ? 'inline-block' : 'none';
+    });
 
     // Nav CSS styles
     if (!document.getElementById('platform-universal-nav-styles')) {

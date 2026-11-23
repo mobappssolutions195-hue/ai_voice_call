@@ -167,22 +167,22 @@
 </head>
 <body>
 
-    <!-- Topbar -->
-    <header class="topbar">
-        <div class="brand-block">
-            <span class="tenant-badge" id="tenant-badge">Meridian Trust Bank</span>
-            <span style="font-weight: 700; font-size: 16px;">Reports & Operational Analytics</span>
+    <!-- Page Action Toolbar -->
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 24px; background:var(--bg-surface); border-bottom:1px solid var(--border-color);">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <h2 style="font-size:17px; font-weight:700; color:#fff; margin:0;">Operational Analytics &amp; Reports</h2>
         </div>
-        <div class="top-actions">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <!-- Hidden badge for compatibility with legacy test selectors -->
+            <span id="tenant-badge" style="display:none;"></span>
             <!-- Tenant Switcher for Demo -->
-            <select id="tenant-select" class="date-input" onchange="switchTenant(this.value)">
+            <select id="tenant-select" class="date-input" style="display:none;" onchange="switchTenant(this.value)">
                 <option value="bank">Meridian Trust Bank (Admin)</option>
                 <option value="clinic">HealthFirst Medical Clinic (Admin)</option>
             </select>
-            <a href="/reports/printable" id="printable-link" target="_blank" class="btn btn-outline">🖨️ Printable Executive View</a>
-            <a href="/admin-console" target="_blank" class="btn btn-outline">Platform Console ↗</a>
+            <a href="/reports/printable" id="printable-link" target="_blank" class="btn btn-outline" style="font-size:12px; padding:6px 12px;">🖨️ Printable Executive View</a>
         </div>
-    </header>
+    </div>
 
     <!-- Filter Bar -->
     <section class="filter-bar">
@@ -1015,10 +1015,21 @@
             }
         }
 
+        function handleHash() {
+            if (window.location.hash === "#staff") {
+                const staffCard = document.getElementById("staff-management-card");
+                if (staffCard) {
+                    staffCard.scrollIntoView({ behavior: "smooth" });
+                }
+            }
+        }
+        window.addEventListener("hashchange", handleHash);
+
         window.addEventListener("DOMContentLoaded", () => {
             setPreset('30d');
             authenticateAndLoad();
             loadStaff();
+            setTimeout(handleHash, 300);
         });
         window.addEventListener("resize", () => drawCharts(reportData));
     </script>

@@ -565,34 +565,30 @@
 </head>
 <body>
 
-  <!-- Header -->
-  <header>
-    <div class="brand">
-      <div class="logo-badge">AI VOICE 2.0</div>
-      <div>
-        <div class="brand-title">Enterprise Voice Call Simulator</div>
-        <div class="brand-subtitle">Web Speech API STT/TTS &bull; RAG Knowledge Base &bull; Live Queue Handover</div>
-      </div>
+  <!-- Simulator Control Bar -->
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 24px; background: #0f172a; border-bottom: 1px solid #1e293b;">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <span style="font-size:12px; font-weight:700; background:linear-gradient(135deg,#2563eb,#7c3aed); color:#fff; padding:3px 8px; border-radius:5px;">AI VOICE 2.0</span>
+      <span style="font-size:14px; font-weight:700; color:#f8fafc;">Voice Call Simulator</span>
     </div>
-
     <div style="display: flex; align-items: center; gap: 14px;">
-      <div class="tenant-select-group">
-        <label for="tenantSelect">Tenant:</label>
-        <select id="tenantSelect" onchange="switchTenant()">
+      <div class="tenant-select-group" id="tenantSelectGroup" style="display:none;">
+        <label for="tenantSelect" style="font-size:12px; color:#94a3b8;">Tenant:</label>
+        <select id="tenantSelect" onchange="switchTenant()" style="background:#1e293b; color:#fff; border:1px solid #334155; border-radius:6px; padding:5px 8px; font-size:12px;">
           <option value="bank" selected>Meridian Trust Bank (Bank Alpha)</option>
           <option value="clinic">HealthFirst Medical Clinic (Clinic Beta)</option>
         </select>
       </div>
 
       <div class="tenant-select-group">
-        <label for="agentAvailabilityToggle">Agent Status:</label>
-        <select id="agentAvailabilityToggle">
+        <label for="agentAvailabilityToggle" style="font-size:12px; color:#94a3b8;">Agent Status:</label>
+        <select id="agentAvailabilityToggle" style="background:#1e293b; color:#fff; border:1px solid #334155; border-radius:6px; padding:5px 8px; font-size:12px;">
           <option value="available" selected>Agents Available (Queue)</option>
           <option value="unavailable">No Agents (Urgent Follow-up Ticket)</option>
         </select>
       </div>
     </div>
-  </header>
+  </div>
 
   <!-- Main Layout -->
   <div class="app-layout">
