@@ -398,6 +398,11 @@ def seed_demo_organisations(db):
             )
         )
         print(" Seeded Sunrise Clinic (slug: sunrise-clinic, voice-only).")
+    else:
+        sunrise.enabled_channels = ["voice"]
+        sunrise.max_concurrent_calls = 10
+        sunrise.ai_minutes_quota = 2000
+        db.commit()
 
     # 2. QuickCart Store
     quickcart = db.query(Organisation).filter(Organisation.slug == "quickcart-store").first()
@@ -442,6 +447,11 @@ def seed_demo_organisations(db):
             )
         )
         print(" Seeded QuickCart Store (slug: quickcart-store, chat+whatsapp only).")
+    else:
+        quickcart.enabled_channels = ["chat", "whatsapp"]
+        quickcart.monthly_chat_messages_limit = 3000
+        quickcart.max_concurrent_calls = 1
+        db.commit()
 
 
 def run_seed():
