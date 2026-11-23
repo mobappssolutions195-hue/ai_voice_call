@@ -150,187 +150,206 @@
     };
   }
 
-  // 3. Inject Universal Top Navigation Bar on DOM ready
-  function injectNavbar() {
+  // 3. Inject Universal Top Navigation Bar on DOM ready from /api/v1/me/navigation
+  async function injectNavbar() {
     if (document.getElementById('platform-universal-nav')) return;
 
+    const token = sessionStorage.getItem('access_token');
     const userJson = sessionStorage.getItem('user');
-    if (!userJson) return;
+    if (!token && !userJson) return;
 
-    let user = {};
+    let navData = null;
     try {
-      user = JSON.parse(userJson);
-    } catch (_) {
-      return;
+      const res = await fetch('/api/v1/me/navigation', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        navData = await res.json();
+      }
+    } catch (e) {
+      console.warn("Could not load /api/v1/me/navigation", e);
     }
 
-    const role = user.role || 'agent';
-    const orgName = user.organisation_name || (role === 'platform_owner' ? 'Global Platform' : 'Organisation');
-    const fullName = user.full_name || user.email || 'User';
+    let user = {};
+    try { user = JSON.parse(userJson || '{}'); } catch (_) {}
 
-    // Build role navigation links
-    const allLinks = [
-      { name: '🛡️ Platform Console', href: '/platform-owner', roles: ['platform_owner'] },
-      { name: '📊 Reports & Analytics', href: '/reports', roles: ['platform_owner', 'org_admin'] },
-      { name: '📢 Campaigns', href: '/campaigns', roles: ['platform_owner', 'org_admin'] },
-      { name: '🎧 Agent Workspace', href: '/agent-workspace', roles: ['platform_owner', 'org_admin', 'agent'] },
-      { name: '📋 Supervisor Workspace', href: '/agent-workspace', roles: ['supervisor'] },
-      { name: '📞 Voice Softphone', href: '/demo/call', roles: ['platform_owner', 'org_admin', 'supervisor', 'agent'] }
-    ];
+    const role = (navData && navData.role) || user.role || 'agent';
+    const roleLabel = (navData && navData.role_label) || ROLE_LABELS[role] || role;
+    const orgName = (navData && navData.organisation_name) || user.organisation_name || (role === 'platform_owner' ? 'Global Platform' : 'Organisation');
+    const fullName = (navData && navData.full_name) || user.full_name || user.email || 'User';
+    const items = (navData && navData.items) || [];
+    const isDemo = navData ? navData.demo_mode : false;
 
-    const allowedLinks = allLinks.filter(l => l.roles.includes(role));
+    // Hide role/tenant switcher unless DEMO_MODE=true
+    if (!isDemo) {
+      const roleSelectors = document.querySelectorAll('#tenantSelect, #tenant-select, #roleSelect, .tenant-select-group');
+      roleSelectors.forEach(el => {
+        el.style.display = 'none';
+      });
+    }
 
     // Nav CSS styles
-    const styleEl = document.createElement('style');
-    styleEl.id = 'platform-universal-nav-styles';
-    styleEl.textContent = `
-      #platform-universal-nav {
-        position: sticky;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 48px;
-        background: #090e1a;
-        border-bottom: 1px solid #1e293b;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0 18px;
-        z-index: 999999;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-        box-sizing: border-box;
-      }
-      #platform-universal-nav * {
-        box-sizing: border-box;
-        font-family: inherit;
-      }
-      .univ-nav-left {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-      }
-      .univ-nav-brand {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 13px;
-        font-weight: 700;
-        color: #f8fafc;
-        text-decoration: none;
-      }
-      .univ-nav-brand-badge {
-        background: linear-gradient(135deg, #2563eb, #7c3aed);
-        padding: 2px 7px;
-        border-radius: 5px;
-        font-size: 10px;
-        font-weight: 800;
-        color: #fff;
-        letter-spacing: 0.5px;
-      }
-      .univ-nav-links {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .univ-nav-link {
-        font-size: 12px;
-        font-weight: 500;
-        color: #94a3b8;
-        text-decoration: none;
-        padding: 5px 10px;
-        border-radius: 6px;
-        transition: all 0.15s;
-      }
-      .univ-nav-link:hover {
-        color: #fff;
-        background: #1e293b;
-      }
-      .univ-nav-link.active {
-        color: #fff;
-        background: rgba(37, 99, 235, 0.25);
-        border: 1px solid rgba(37, 99, 235, 0.4);
-        font-weight: 600;
-      }
-      .univ-nav-right {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      .univ-nav-org {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-        color: #94a3b8;
-        background: #111827;
-        padding: 4px 10px;
-        border-radius: 6px;
-        border: 1px solid #1f293d;
-      }
-      .univ-nav-user {
-        font-size: 12px;
-        font-weight: 600;
-        color: #f1f5f9;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-      }
-      .univ-role-badge {
-        font-size: 10px;
-        font-weight: 700;
-        padding: 3px 8px;
-        border-radius: 4px;
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
-      }
-      .univ-role-platform_owner {
-        background: rgba(139, 92, 246, 0.25);
-        color: #c084fc;
-        border: 1px solid rgba(139, 92, 246, 0.4);
-      }
-      .univ-role-org_admin {
-        background: rgba(59, 130, 246, 0.25);
-        color: #93c5fd;
-        border: 1px solid rgba(59, 130, 246, 0.4);
-      }
-      .univ-role-supervisor {
-        background: rgba(245, 158, 11, 0.25);
-        color: #fcd34d;
-        border: 1px solid rgba(245, 158, 11, 0.4);
-      }
-      .univ-role-agent {
-        background: rgba(16, 185, 129, 0.25);
-        color: #6ee7b7;
-        border: 1px solid rgba(16, 185, 129, 0.4);
-      }
-      .univ-btn-logout {
-        background: rgba(239, 68, 68, 0.15);
-        border: 1px solid rgba(239, 68, 68, 0.35);
-        color: #fca5a5;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 5px 10px;
-        border-radius: 6px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        transition: all 0.15s;
-      }
-      .univ-btn-logout:hover {
-        background: rgba(239, 68, 68, 0.3);
-        color: #fff;
-      }
-    `;
-    document.head.appendChild(styleEl);
+    if (!document.getElementById('platform-universal-nav-styles')) {
+      const styleEl = document.createElement('style');
+      styleEl.id = 'platform-universal-nav-styles';
+      styleEl.textContent = `
+        #platform-universal-nav {
+          position: sticky;
+          top: 0;
+          left: 0;
+          width: 100%;
+          min-height: 48px;
+          background: #090e1a;
+          border-bottom: 1px solid #1e293b;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 6px 18px;
+          z-index: 999999;
+          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+          box-sizing: border-box;
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+        #platform-universal-nav * {
+          box-sizing: border-box;
+          font-family: inherit;
+        }
+        .univ-nav-left {
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          flex-wrap: wrap;
+        }
+        .univ-nav-brand {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 13px;
+          font-weight: 700;
+          color: #f8fafc;
+          text-decoration: none;
+        }
+        .univ-nav-brand-badge {
+          background: linear-gradient(135deg, #2563eb, #7c3aed);
+          padding: 2px 7px;
+          border-radius: 5px;
+          font-size: 10px;
+          font-weight: 800;
+          color: #fff;
+          letter-spacing: 0.5px;
+        }
+        .univ-nav-links {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+        .univ-nav-link {
+          font-size: 12px;
+          font-weight: 500;
+          color: #94a3b8;
+          text-decoration: none;
+          padding: 5px 10px;
+          border-radius: 6px;
+          transition: all 0.15s;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+        }
+        .univ-nav-link:hover {
+          color: #fff;
+          background: #1e293b;
+        }
+        .univ-nav-link.active {
+          color: #fff;
+          background: rgba(37, 99, 235, 0.25);
+          border: 1px solid rgba(37, 99, 235, 0.4);
+          font-weight: 600;
+        }
+        .univ-nav-right {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+        .univ-nav-org {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 12px;
+          color: #94a3b8;
+          background: #111827;
+          padding: 4px 10px;
+          border-radius: 6px;
+          border: 1px solid #1f293d;
+        }
+        .univ-nav-user {
+          font-size: 12px;
+          font-weight: 600;
+          color: #f1f5f9;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .univ-role-badge {
+          font-size: 10px;
+          font-weight: 700;
+          padding: 3px 8px;
+          border-radius: 4px;
+          text-transform: uppercase;
+          letter-spacing: 0.4px;
+        }
+        .univ-role-platform_owner {
+          background: rgba(139, 92, 246, 0.25);
+          color: #c084fc;
+          border: 1px solid rgba(139, 92, 246, 0.4);
+        }
+        .univ-role-org_admin {
+          background: rgba(59, 130, 246, 0.25);
+          color: #93c5fd;
+          border: 1px solid rgba(59, 130, 246, 0.4);
+        }
+        .univ-role-supervisor {
+          background: rgba(245, 158, 11, 0.25);
+          color: #fcd34d;
+          border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+        .univ-role-agent {
+          background: rgba(16, 185, 129, 0.25);
+          color: #6ee7b7;
+          border: 1px solid rgba(16, 185, 129, 0.4);
+        }
+        .univ-btn-logout {
+          background: rgba(239, 68, 68, 0.15);
+          border: 1px solid rgba(239, 68, 68, 0.35);
+          color: #fca5a5;
+          font-size: 11px;
+          font-weight: 600;
+          padding: 5px 10px;
+          border-radius: 6px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          transition: all 0.15s;
+        }
+        .univ-btn-logout:hover {
+          background: rgba(239, 68, 68, 0.3);
+          color: #fff;
+        }
+      `;
+      document.head.appendChild(styleEl);
+    }
 
     // Navbar DOM element
     const nav = document.createElement('div');
     nav.id = 'platform-universal-nav';
 
-    const linksHtml = allowedLinks.map(l => {
-      const isActive = currentPath === l.href || currentPath.startsWith(l.href + '/');
-      return `<a href="${l.href}" class="univ-nav-link ${isActive ? 'active' : ''}">${l.name}</a>`;
+    const linksHtml = items.map(item => {
+      const itemUrl = item.path.split('#')[0];
+      const isActive = currentPath === itemUrl;
+      const icon = item.icon ? `<span>${item.icon}</span>` : '';
+      return `<a href="${item.path}" class="univ-nav-link ${isActive ? 'active' : ''}">${icon}<span>${item.title}</span></a>`;
     }).join('');
 
     nav.innerHTML = `
@@ -352,7 +371,7 @@
           <span>👤</span>
           <span>${fullName}</span>
         </div>
-        <span class="univ-role-badge univ-role-${role}">${ROLE_LABELS[role] || role}</span>
+        <span class="univ-role-badge univ-role-${role}">${roleLabel}</span>
         <button type="button" class="univ-btn-logout" onclick="window.platformLogout()" title="Sign out and return to login">
           <span>🚪</span>
           <span>Logout</span>

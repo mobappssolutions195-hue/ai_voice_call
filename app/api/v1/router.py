@@ -15,9 +15,11 @@ from app.api.v1.endpoints import (
     reports,
     admin_console,
     agent_workspace,
+    navigation,
 )
 
 api_router = APIRouter()
+api_router.include_router(navigation.router, prefix="/me", tags=["Current User Profile & Navigation"])
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication & RBAC"])
 api_router.include_router(public.router, prefix="/public", tags=["Public"])
 api_router.include_router(organisations.router, prefix="/organisations", tags=["Tenants Management"])

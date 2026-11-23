@@ -445,15 +445,17 @@ def seed_demo_organisations(db):
 
 
 def run_seed():
-    print("Initializing Database schema...")
-    Base.metadata.create_all(bind=engine)
     db = SessionLocal()
 
     try:
         is_demo = os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes") or getattr(settings, "DEMO_MODE", False)
+        owner_email = os.getenv("PLATFORM_OWNER_EMAIL", "owner@callcentre.platform").strip().lower()
+        owner_password = os.getenv("PLATFORM_OWNER_PASSWORD", "OwnerPass123!")
 
         # Check if already seeded - maintain idempotency
-        existing_owner = db.query(User).filter(User.email == "owner@callcentre.platform").first()
+        existing_owner = db.query(User).filter(
+            (User.email == owner_email) | (User.role == UserRole.PLATFORM_OWNER.value)
+        ).first()
         if existing_owner:
             print("Database already contains seed accounts. Ensuring realistic calls, tickets, and FAQs...")
             bank = db.query(Organisation).filter(Organisation.slug == "meridian-bank").first()
@@ -478,14 +480,14 @@ def run_seed():
         AuthService.create_user(
             db,
             UserCreate(
-                email="owner@callcentre.platform",
-                password="OwnerPass123!",
+                email=owner_email,
+                password=owner_password,
                 full_name="Global Platform Owner",
                 role=UserRole.PLATFORM_OWNER,
                 organisation_id=None
             )
         )
-        print(" Platform Owner created: owner@callcentre.platform / OwnerPass123!")
+        print(f" Platform Owner created: {owner_email}")
 
         print("\n=== 2. Onboarding Tenant 1: Meridian Trust Bank ===")
         bank = OrganisationService.create_organisation(

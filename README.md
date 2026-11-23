@@ -179,7 +179,46 @@ To transition the platform from the self-contained Demo (which uses pluggable mo
 
 ---
 
-## 7. Not Included in This Demo
+## 7. Reset the Database
+
+The database schema is strictly managed via Alembic migrations (`001` through `005`). To reset the database safely and reproducibly across environments:
+
+### Option A: Docker Compose (Clean Volume Reset)
+To destroy existing volumes, rebuild containers, run migrations, and reseed demo data:
+```bash
+docker compose down -v
+docker compose up --build
+```
+
+### Option B: Local PostgreSQL
+To drop all existing tables, apply migrations 001 to 005, and seed demo organisations:
+```bash
+export DATABASE_URL="postgresql://callcentre_user:callcentre_pass@localhost:5433/callcentre_db"
+export PLATFORM_OWNER_EMAIL="owner@callcentre.platform"
+export PLATFORM_OWNER_PASSWORD="OwnerPass123!"
+export DEMO_MODE="true"
+
+# Interactive prompt (type "yes")
+python scripts/reset_db.py
+
+# Or skip prompt directly:
+python scripts/reset_db.py --yes
+```
+
+### Option C: SQLite (Local Development / Testing)
+To reset an SQLite file database:
+```bash
+export DATABASE_URL="sqlite:///./callcentre.db"
+export PLATFORM_OWNER_EMAIL="owner@callcentre.platform"
+export PLATFORM_OWNER_PASSWORD="OwnerPass123!"
+export DEMO_MODE="true"
+
+python scripts/reset_db.py --yes
+```
+
+---
+
+## 8. Not Included in This Demo
 
 The following enterprise capabilities are scoped for **Phase 2 Production Hardening** and are not included in this client demo:
 

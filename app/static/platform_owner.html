@@ -169,6 +169,25 @@
         .btn-success { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
         .btn-success:hover { background: #10b981; color: #fff; }
 
+        .svc-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 4px;
+            display: inline-block;
+            white-space: nowrap;
+        }
+        .svc-badge.on {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+        .svc-badge.off {
+            background: rgba(148, 163, 184, 0.1);
+            color: #94a3b8;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+
         /* Modal */
         .modal-overlay {
             position: fixed; top: 0; left: 0; right: 0; bottom: 0;
@@ -306,6 +325,7 @@
                             <tr>
                                 <th>Organisation</th>
                                 <th>Status</th>
+                                <th>Services / Access</th>
                                 <th>AI Minutes Quota</th>
                                 <th>Max Concurrent Calls</th>
                                 <th>Calls</th>
@@ -314,7 +334,7 @@
                             </tr>
                         </thead>
                         <tbody id="quick-org-table">
-                            <tr><td colspan="7" style="text-align:center;">Loading tenant records...</td></tr>
+                            <tr><td colspan="8" style="text-align:center;">Loading tenant records...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -335,6 +355,7 @@
                                 <th>Tenant Name</th>
                                 <th>Slug</th>
                                 <th>Status</th>
+                                <th>Services / Access</th>
                                 <th>AI Minutes (Used / Quota)</th>
                                 <th>Max Concurrent Calls</th>
                                 <th>Staff Users</th>
@@ -342,7 +363,7 @@
                             </tr>
                         </thead>
                         <tbody id="full-org-table">
-                            <tr><td colspan="7" style="text-align:center;">Loading...</td></tr>
+                            <tr><td colspan="8" style="text-align:center;">Loading...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -509,6 +530,62 @@
             <div class="modal-actions">
                 <button class="btn btn-outline" onclick="closeLimitsModal()">Cancel</button>
                 <button class="btn" onclick="saveLimits()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Services Modal -->
+    <div class="modal-overlay" id="services-modal">
+        <div class="modal-box" style="max-width:520px;">
+            <div class="modal-title" id="services-modal-title">Edit Company Services &amp; Access</div>
+            <input type="hidden" id="services-org-id">
+            
+            <div style="font-size:12px; color:var(--text-muted); margin-bottom:14px;">
+                Enable or disable communications channels for this organisation. At least one service is required.
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#1e293b; padding:10px 14px; border-radius:8px; border:1px solid #334155;">
+                    <input type="checkbox" id="svc-voice" onchange="toggleServiceInputs()">
+                    <span style="font-size:13px; font-weight:600; color:#fff;">🎙️ Voice</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#1e293b; padding:10px 14px; border-radius:8px; border:1px solid #334155;">
+                    <input type="checkbox" id="svc-chat" onchange="toggleServiceInputs()">
+                    <span style="font-size:13px; font-weight:600; color:#fff;">💬 Web Chat</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#1e293b; padding:10px 14px; border-radius:8px; border:1px solid #334155;">
+                    <input type="checkbox" id="svc-whatsapp" onchange="toggleServiceInputs()">
+                    <span style="font-size:13px; font-weight:600; color:#fff;">📱 WhatsApp</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#1e293b; padding:10px 14px; border-radius:8px; border:1px solid #334155;">
+                    <input type="checkbox" id="svc-campaigns" onchange="toggleServiceInputs()">
+                    <span style="font-size:13px; font-weight:600; color:#fff;">📢 Campaigns</span>
+                </label>
+            </div>
+
+            <!-- Dynamic Limit Fields: Only show for ticked services -->
+            <div id="row-limit-calls" class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Max Concurrent Calls Capacity</label>
+                <input type="number" class="form-input" id="svc-max-calls" min="1" max="1000">
+            </div>
+            <div id="row-limit-minutes" class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Monthly AI Voice Minutes Quota</label>
+                <input type="number" class="form-input" id="svc-minutes-quota" min="100" step="500">
+            </div>
+            <div id="row-limit-chat" class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Monthly Chat Messages Limit</label>
+                <input type="number" class="form-input" id="svc-chat-limit" min="0" step="500">
+            </div>
+            <div id="row-limit-whatsapp" class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Monthly WhatsApp Messages Limit</label>
+                <input type="number" class="form-input" id="svc-whatsapp-limit" min="0" step="500">
+            </div>
+
+            <div id="services-error-msg" style="display:none; color:#f87171; font-size:12px; margin-bottom:12px;"></div>
+
+            <div class="modal-actions">
+                <button class="btn btn-outline" onclick="closeServicesModal()">Cancel</button>
+                <button class="btn" onclick="saveServices()">Save Services</button>
             </div>
         </div>
     </div>
@@ -942,20 +1019,24 @@
 
                 const progClass = org.usage_percent > 90 ? "danger" : (org.usage_percent > 70 ? "warn" : "");
 
+                const svcBadgesHtml = renderServiceBadges(org.enabled_channels);
+
                 const rowHtml = `
                     <tr>
                         <td><a href="/platform/organisations/${org.id}" style="color:#38bdf8; text-decoration:none; font-weight:700;">${org.name}</a><br><small style="color:var(--text-muted)">${org.slug}</small></td>
                         <td>${statusBadge}</td>
+                        <td>${svcBadgesHtml}</td>
                         <td>
                             <div class="prog-wrap"><div class="prog-bar ${progClass}" style="width:${Math.min(100, org.usage_percent)}%"></div></div>
                             ${org.ai_minutes_used.toLocaleString()} / ${org.ai_minutes_quota.toLocaleString()} mins (${org.usage_percent}%)
                         </td>
-                        <td>${org.max_concurrent_calls} channels</td>
+                        <td>${org.max_concurrent_calls} calls</td>
                         <td>${org.total_calls} calls</td>
                         <td>${billBadge}</td>
                         <td>
                             <div style="display:flex; gap:6px;">
                                 <a href="/platform/organisations/${org.id}" class="btn btn-sm btn-outline" style="text-decoration:none;">View 360°</a>
+                                <button class="btn btn-sm btn-outline" onclick="openServicesModal('${org.id}')">Edit Services</button>
                                 <button class="btn btn-sm btn-outline" onclick="openLimitsModal('${org.id}')">Edit Limits</button>
                             </div>
                         </td>
@@ -973,15 +1054,17 @@
                         <td><a href="/platform/organisations/${org.id}" style="color:#38bdf8; text-decoration:none; font-weight:700;">${org.name}</a></td>
                         <td><code>${org.slug}</code></td>
                         <td>${statusBadge}</td>
+                        <td>${svcBadgesHtml}</td>
                         <td>
                             <div class="prog-wrap"><div class="prog-bar ${progClass}" style="width:${Math.min(100, org.usage_percent)}%"></div></div>
                             ${org.ai_minutes_used.toLocaleString()} / ${org.ai_minutes_quota.toLocaleString()} (${org.usage_percent}%)
                         </td>
-                        <td>${org.max_concurrent_calls} concurrent calls</td>
+                        <td>${org.max_concurrent_calls} calls</td>
                         <td>${org.user_count} staff users</td>
                         <td>
                             <div style="display:flex; gap:6px;">
                                 <a href="/platform/organisations/${org.id}" class="btn btn-sm btn-outline" style="text-decoration:none;">View 360°</a>
+                                <button class="btn btn-sm btn-outline" onclick="openServicesModal('${org.id}')">Edit Services</button>
                                 <button class="btn btn-sm btn-outline" onclick="openLimitsModal('${org.id}')">Edit Limits</button>
                                 ${toggleBtn}
                             </div>
@@ -1199,6 +1282,111 @@
                 }
             } catch (e) {
                 console.error(e);
+            }
+        }
+
+        function renderServiceBadges(channels) {
+            const ch = channels || ["voice", "chat", "whatsapp", "campaigns"];
+            const v = ch.includes("voice") ? '<span class="svc-badge on">Voice ✓</span>' : '<span class="svc-badge off">Voice –</span>';
+            const c = ch.includes("chat") ? '<span class="svc-badge on">Chat ✓</span>' : '<span class="svc-badge off">Chat –</span>';
+            const w = ch.includes("whatsapp") ? '<span class="svc-badge on">WhatsApp ✓</span>' : '<span class="svc-badge off">WhatsApp –</span>';
+            const cp = ch.includes("campaigns") ? '<span class="svc-badge on">Campaigns ✓</span>' : '<span class="svc-badge off">Campaigns –</span>';
+            return `<div style="display:flex; flex-wrap:wrap; gap:4px; max-width:240px;">${v}${c}${w}${cp}</div>`;
+        }
+
+        function openServicesModal(orgId) {
+            const org = currentOrgs.find(o => o.id === orgId);
+            if (!org) return;
+            document.getElementById("services-org-id").value = org.id;
+            document.getElementById("services-modal-title").innerText = `Edit Services & Access: ${org.name}`;
+
+            const ch = org.enabled_channels || ["voice", "chat", "whatsapp", "campaigns"];
+            document.getElementById("svc-voice").checked = ch.includes("voice");
+            document.getElementById("svc-chat").checked = ch.includes("chat");
+            document.getElementById("svc-whatsapp").checked = ch.includes("whatsapp");
+            document.getElementById("svc-campaigns").checked = ch.includes("campaigns");
+
+            document.getElementById("svc-max-calls").value = org.max_concurrent_calls || 10;
+            document.getElementById("svc-minutes-quota").value = org.ai_minutes_quota || 5000;
+            document.getElementById("svc-chat-limit").value = org.monthly_chat_messages_limit || 10000;
+            document.getElementById("svc-whatsapp-limit").value = org.monthly_whatsapp_limit || 5000;
+
+            document.getElementById("services-error-msg").style.display = "none";
+            toggleServiceInputs();
+            document.getElementById("services-modal").style.display = "flex";
+        }
+
+        function closeServicesModal() {
+            document.getElementById("services-modal").style.display = "none";
+        }
+
+        function toggleServiceInputs() {
+            const hasVoice = document.getElementById("svc-voice").checked;
+            const hasChat = document.getElementById("svc-chat").checked;
+            const hasWa = document.getElementById("svc-whatsapp").checked;
+
+            document.getElementById("row-limit-calls").style.display = hasVoice ? "block" : "none";
+            document.getElementById("row-limit-minutes").style.display = hasVoice ? "block" : "none";
+            document.getElementById("row-limit-chat").style.display = hasChat ? "block" : "none";
+            document.getElementById("row-limit-whatsapp").style.display = hasWa ? "block" : "none";
+        }
+
+        async function saveServices() {
+            const orgId = document.getElementById("services-org-id").value;
+            const errDiv = document.getElementById("services-error-msg");
+            errDiv.style.display = "none";
+
+            const voice = document.getElementById("svc-voice").checked;
+            const chat = document.getElementById("svc-chat").checked;
+            const wa = document.getElementById("svc-whatsapp").checked;
+            const camp = document.getElementById("svc-campaigns").checked;
+
+            const channels = [];
+            if (voice) channels.push("voice");
+            if (chat) channels.push("chat");
+            if (wa) channels.push("whatsapp");
+            if (camp) channels.push("campaigns");
+
+            if (channels.length === 0) {
+                errDiv.innerText = "At least one service must be enabled.";
+                errDiv.style.display = "block";
+                return;
+            }
+
+            const payload = {
+                enabled_channels: channels
+            };
+            if (voice) {
+                payload.max_concurrent_calls = parseInt(document.getElementById("svc-max-calls").value, 10) || 10;
+                payload.ai_minutes_quota = parseInt(document.getElementById("svc-minutes-quota").value, 10) || 5000;
+            }
+            if (chat) {
+                payload.monthly_chat_messages_limit = parseInt(document.getElementById("svc-chat-limit").value, 10) || 10000;
+            }
+            if (wa) {
+                payload.monthly_whatsapp_limit = parseInt(document.getElementById("svc-whatsapp-limit").value, 10) || 5000;
+            }
+
+            try {
+                const res = await fetch(`/api/v1/admin/organisations/${orgId}/limits`, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${platformToken}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    closeServicesModal();
+                    loadAllData();
+                } else {
+                    const data = await res.json().catch(() => ({}));
+                    errDiv.innerText = data.detail || "Failed to update services";
+                    errDiv.style.display = "block";
+                }
+            } catch (err) {
+                errDiv.innerText = err.message || "Failed to save services";
+                errDiv.style.display = "block";
             }
         }
 

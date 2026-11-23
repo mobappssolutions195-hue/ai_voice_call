@@ -16,7 +16,7 @@ router = APIRouter()
 @router.get("/", response_model=List[UserResponse])
 def list_users(
     organisation_id: Optional[str] = Query(None, description="Optional organisation ID filter for Platform Owner"),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value, UserRole.SUPERVISOR.value])),
     current_tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db)
 ):

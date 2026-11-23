@@ -195,6 +195,12 @@ class PlatformAdminService:
             old_value=old_snapshot,
             new_value=new_snapshot
         )
+        if old_snapshot.get("enabled_channels") != new_snapshot.get("enabled_channels"):
+            OrganisationAuditService.log_action(
+                db, org.id, "services_updated",
+                old_value={"enabled_channels": old_snapshot.get("enabled_channels")},
+                new_value={"enabled_channels": new_snapshot.get("enabled_channels")}
+            )
         return org
 
     @staticmethod

@@ -13,8 +13,7 @@ from app.core.database import engine
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Auto-create tables for local testing if not using alembic directly
-    Base.metadata.create_all(bind=engine)
+    # Schema creation is managed strictly through Alembic migrations (001 -> 005)
     yield
 
 

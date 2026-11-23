@@ -255,3 +255,12 @@ def token_admin_b(client):
 @pytest.fixture
 def token_agent_b(client):
     return get_token_for(client, "agent_clinic@test.com")
+
+
+@pytest.fixture
+def db():
+    db_session = TestingSessionLocal()
+    try:
+        yield db_session
+    finally:
+        db_session.close()

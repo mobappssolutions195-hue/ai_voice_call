@@ -166,6 +166,13 @@ class OrganisationLimitsUpdate(BaseModel):
     usage_overage_policy: Optional[str] = None
     limits: Optional[Dict[str, Any]] = None
 
+    @field_validator("enabled_channels")
+    @classmethod
+    def validate_channels(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        if v is not None and len([c for c in v if c and str(c).strip()]) == 0:
+            raise ValueError("At least one service must be enabled.")
+        return v
+
 
 class CallSettingsUpdate(BaseModel):
     greeting_text: Optional[str] = None

@@ -333,7 +333,7 @@
         <!-- Team & Staff Management (Org Admin) -->
         <div class="card" id="staff-management-card" style="margin-top:24px;">
             <div class="card-header">
-                <div class="card-title">👥 Team &amp; Staff Management</div>
+                <div class="card-title">👥 Team &amp; Staff Management – <span id="staff-company-name">Company</span></div>
                 <button type="button" class="btn btn-sm" onclick="openAddStaffModal()">+ Add Staff Member</button>
             </div>
             <div style="overflow-x:auto;">
@@ -366,6 +366,10 @@
             <div id="staff-error" style="display:none; padding:8px 12px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); border-radius:6px; color:#fca5a5; font-size:12px; margin-bottom:12px;"></div>
             <form onsubmit="submitAddStaff(event)">
                 <div style="margin-bottom:14px;">
+                    <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Company</label>
+                    <input type="text" id="new-staff-company" class="date-input" style="width:100%; box-sizing:border-box; background:#1e293b; color:#94a3b8;" readonly>
+                </div>
+                <div style="margin-bottom:14px;">
                     <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Full Name *</label>
                     <input type="text" id="new-staff-name" class="date-input" style="width:100%; box-sizing:border-box;" placeholder="e.g. Alex Morgan" required>
                 </div>
@@ -382,9 +386,17 @@
                 </div>
                 <div style="margin-bottom:18px;">
                     <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Initial Password *</label>
-                    <input type="text" id="new-staff-pass" class="date-input" style="width:100%; box-sizing:border-box;" value="AgentPass123!" required>
+                    <div style="display:flex; gap:8px;">
+                        <input type="text" id="new-staff-pass" class="date-input" style="flex:1; box-sizing:border-box;" placeholder="Enter or generate strong password" required>
+                        <button type="button" class="btn btn-outline" style="white-space:nowrap;" onclick="generateStaffPassword()">Generate</button>
+                    </div>
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:8px;">
+                    <button type="button" class="btn btn-outline" onclick="closeAddStaffModal()">Cancel</button>
+                    <button type="submit" class="btn">Create Staff Member</button>
+                </div>
+            </form>
+        </div>
                     <button type="button" class="btn btn-outline" onclick="closeAddStaffModal()">Cancel</button>
                     <button type="submit" class="btn">Create Staff Member</button>
                 </div>
@@ -422,7 +434,10 @@
                 try {
                     const user = JSON.parse(userJson);
                     if (user.organisation_name) {
-                        document.getElementById("tenant-badge").innerText = user.organisation_name;
+                        const tb = document.getElementById("tenant-badge");
+                        if (tb) tb.innerText = user.organisation_name;
+                        const sc = document.getElementById("staff-company-name");
+                        if (sc) sc.innerText = user.organisation_name;
                     }
                     const tenantSelect = document.getElementById("tenant-select");
                     if (tenantSelect) {
@@ -434,6 +449,18 @@
                     }
                 } catch(e) {}
             }
+            // Fetch navigation context to update role labels for services
+            fetch('/api/v1/me/navigation', {
+                headers: { 'Authorization': `Bearer ${currentAuthToken}` }
+            }).then(r => r.ok ? r.json() : null).then(nav => {
+                if (nav) {
+                    if (nav.organisation_name) {
+                        const sc = document.getElementById("staff-company-name");
+                        if (sc) sc.innerText = nav.organisation_name;
+                    }
+                    updateRoleLabelsForServices(nav.enabled_channels);
+                }
+            }).catch(() => {});
         }
 
         async function switchTenant(key) {
@@ -760,9 +787,48 @@
         }
 
         let activeStaffUserId = null;
+        let currentCompanyServices = ["voice", "chat", "whatsapp", "campaigns"];
+
+        function generateStaffPassword() {
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
+            let pass = "";
+            for (let i = 0; i < 14; i++) {
+                pass += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            document.getElementById("new-staff-pass").value = pass;
+        }
+
+        function updateRoleLabelsForServices(channels) {
+            currentCompanyServices = channels || ["voice", "chat", "whatsapp", "campaigns"];
+            const hasVoice = currentCompanyServices.includes("voice");
+            const hasChat = currentCompanyServices.includes("chat") || currentCompanyServices.includes("whatsapp");
+
+            let agentLabel = "Agent (Call & Chat Handling)";
+            if (hasVoice && !hasChat) {
+                agentLabel = "Agent (Call Handling)";
+            } else if (!hasVoice && hasChat) {
+                agentLabel = "Agent (Chat Handling)";
+            }
+
+            const roleSelect = document.getElementById("new-staff-role");
+            if (roleSelect) {
+                roleSelect.innerHTML = `
+                    <option value="agent">${agentLabel}</option>
+                    <option value="supervisor">Supervisor (Queue &amp; Monitor Command)</option>
+                `;
+            }
+        }
 
         function openAddStaffModal() {
             document.getElementById("staff-error").style.display = "none";
+            document.getElementById("new-staff-pass").value = "";
+
+            const orgName = (reportData && reportData.organisation_name) ||
+                            (JSON.parse(sessionStorage.getItem('user') || '{}').organisation_name) || "Company";
+            const companyInput = document.getElementById("new-staff-company");
+            if (companyInput) companyInput.value = orgName;
+
+            updateRoleLabelsForServices(currentCompanyServices);
             document.getElementById("add-staff-modal").style.display = "flex";
         }
 

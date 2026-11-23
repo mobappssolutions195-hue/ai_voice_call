@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Company Details | Platform Owner Console</title>
+    <script src="/auth.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -115,6 +116,41 @@
         .btn-success { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
         .btn-success:hover { background: #10b981; color: #fff; }
 
+        /* Modal Overlay */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+        .modal-box {
+            background: #111827;
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            width: 90%;
+            max-width: 520px;
+            padding: 24px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+        .modal-title { font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 12px; }
+        .form-group { margin-bottom: 14px; }
+        .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+        .form-input {
+            width: 100%;
+            background: #1f2937;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 9px 12px;
+            color: #fff;
+            font-size: 13px;
+            outline: none;
+        }
+        .form-input:focus { border-color: var(--primary); }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
         /* Section b: KPI Cards */
         .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
         .kpi-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
@@ -199,8 +235,12 @@
                 </div>
                 <div class="header-actions">
                     <button class="btn btn-outline" onclick="copyLoginLink()">🔗 Copy Login Link</button>
+                    <button class="btn btn-primary" onclick="openServicesModal()">📡 Edit Services</button>
                     <button class="btn btn-outline" onclick="openEditLimitsModal()">⚙️ Edit Limits</button>
                     <button class="btn btn-outline" onclick="openCallSettingsModal()">📞 Call Settings</button>
+                    <button class="btn btn-outline" onclick="openKBModal()">📚 Knowledge Base</button>
+                    <button class="btn btn-outline" onclick="openDepartmentsModal()">🏢 Departments</button>
+                    <button class="btn btn-outline" onclick="exportCustomerRecords()">📥 Export Customer Records</button>
                     <button class="btn" id="btnToggleStatus" onclick="toggleOrgStatus()">⏸️ Suspend</button>
                 </div>
             </div>
@@ -643,7 +683,182 @@
             window.location.href = `/admin?add_staff=${orgId}`;
         }
 
+        function openKBModal() {
+            window.location.href = `/admin?kb=${orgId}`;
+        }
+
+        function openDepartmentsModal() {
+            window.location.href = `/admin?departments=${orgId}`;
+        }
+
+        function exportCustomerRecords() {
+            const token = sessionStorage.getItem('access_token');
+            const url = `/api/v1/reports/export/tickets`;
+            fetch(url, { headers: { 'Authorization': `Bearer ${token}` } })
+                .then(res => res.blob())
+                .then(blob => {
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(blob);
+                    a.download = `customer_records_${(orgData && orgData.organisation ? orgData.organisation.slug : orgId)}.csv`;
+                    a.click();
+                })
+                .catch(() => showToast("Export failed."));
+        }
+
+        // Edit Services Modal logic
+        function openServicesModal() {
+            if (!orgData || !orgData.organisation) return;
+            const org = orgData.organisation;
+            const ch = org.enabled_channels || ["voice", "chat", "whatsapp", "campaigns"];
+
+            document.getElementById("svc-voice").checked = ch.includes("voice");
+            document.getElementById("svc-chat").checked = ch.includes("chat");
+            document.getElementById("svc-whatsapp").checked = ch.includes("whatsapp");
+            document.getElementById("svc-campaigns").checked = ch.includes("campaigns");
+
+            document.getElementById("svc-max-calls").value = org.max_concurrent_calls || 10;
+            document.getElementById("svc-minutes-quota").value = org.ai_minutes_quota || 5000;
+            document.getElementById("svc-chat-limit").value = org.monthly_chat_messages_limit || 10000;
+            document.getElementById("svc-whatsapp-limit").value = org.monthly_whatsapp_limit || 5000;
+
+            document.getElementById("services-error-msg").style.display = "none";
+            toggleServiceInputs();
+            document.getElementById("services-modal").style.display = "flex";
+        }
+
+        function closeServicesModal() {
+            document.getElementById("services-modal").style.display = "none";
+        }
+
+        function toggleServiceInputs() {
+            const hasVoice = document.getElementById("svc-voice").checked;
+            const hasChat = document.getElementById("svc-chat").checked;
+            const hasWa = document.getElementById("svc-whatsapp").checked;
+
+            document.getElementById("row-limit-calls").style.display = hasVoice ? "block" : "none";
+            document.getElementById("row-limit-minutes").style.display = hasVoice ? "block" : "none";
+            document.getElementById("row-limit-chat").style.display = hasChat ? "block" : "none";
+            document.getElementById("row-limit-whatsapp").style.display = hasWa ? "block" : "none";
+        }
+
+        async function saveServices() {
+            const token = sessionStorage.getItem('access_token');
+            const errDiv = document.getElementById("services-error-msg");
+            errDiv.style.display = "none";
+
+            const voice = document.getElementById("svc-voice").checked;
+            const chat = document.getElementById("svc-chat").checked;
+            const wa = document.getElementById("svc-whatsapp").checked;
+            const camp = document.getElementById("svc-campaigns").checked;
+
+            const channels = [];
+            if (voice) channels.push("voice");
+            if (chat) channels.push("chat");
+            if (wa) channels.push("whatsapp");
+            if (camp) channels.push("campaigns");
+
+            if (channels.length === 0) {
+                errDiv.innerText = "At least one service must be enabled.";
+                errDiv.style.display = "block";
+                return;
+            }
+
+            const payload = {
+                enabled_channels: channels
+            };
+            if (voice) {
+                payload.max_concurrent_calls = parseInt(document.getElementById("svc-max-calls").value, 10) || 10;
+                payload.ai_minutes_quota = parseInt(document.getElementById("svc-minutes-quota").value, 10) || 5000;
+            }
+            if (chat) {
+                payload.monthly_chat_messages_limit = parseInt(document.getElementById("svc-chat-limit").value, 10) || 10000;
+            }
+            if (wa) {
+                payload.monthly_whatsapp_limit = parseInt(document.getElementById("svc-whatsapp-limit").value, 10) || 5000;
+            }
+
+            try {
+                const res = await fetch(`/api/v1/admin/organisations/${orgId}/limits`, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${token}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    closeServicesModal();
+                    showToast("Services updated successfully!");
+                    // Refresh the page
+                    loadDetails();
+                } else {
+                    const data = await res.json().catch(() => ({}));
+                    errDiv.innerText = data.detail || "Failed to update services";
+                    errDiv.style.display = "block";
+                }
+            } catch (err) {
+                errDiv.innerText = err.message || "Failed to save services";
+                errDiv.style.display = "block";
+            }
+        }
+
         loadDetails();
+    </script>
+
+    <!-- Edit Services Modal -->
+    <div class="modal-overlay" id="services-modal">
+        <div class="modal-box" style="max-width:520px;">
+            <div class="modal-title">Edit Company Services &amp; Access</div>
+            
+            <div style="font-size:12px; color:var(--text-muted); margin-bottom:14px;">
+                Enable or disable communications channels for this organisation. At least one service is required.
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#1e293b; padding:10px 14px; border-radius:8px; border:1px solid #334155;">
+                    <input type="checkbox" id="svc-voice" onchange="toggleServiceInputs()">
+                    <span style="font-size:13px; font-weight:600; color:#fff;">🎙️ Voice</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#1e293b; padding:10px 14px; border-radius:8px; border:1px solid #334155;">
+                    <input type="checkbox" id="svc-chat" onchange="toggleServiceInputs()">
+                    <span style="font-size:13px; font-weight:600; color:#fff;">💬 Web Chat</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#1e293b; padding:10px 14px; border-radius:8px; border:1px solid #334155;">
+                    <input type="checkbox" id="svc-whatsapp" onchange="toggleServiceInputs()">
+                    <span style="font-size:13px; font-weight:600; color:#fff;">📱 WhatsApp</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:#1e293b; padding:10px 14px; border-radius:8px; border:1px solid #334155;">
+                    <input type="checkbox" id="svc-campaigns" onchange="toggleServiceInputs()">
+                    <span style="font-size:13px; font-weight:600; color:#fff;">📢 Campaigns</span>
+                </label>
+            </div>
+
+            <!-- Dynamic Limit Fields -->
+            <div id="row-limit-calls" class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Max Concurrent Calls Capacity</label>
+                <input type="number" class="form-input" id="svc-max-calls" min="1" max="1000">
+            </div>
+            <div id="row-limit-minutes" class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Monthly AI Voice Minutes Quota</label>
+                <input type="number" class="form-input" id="svc-minutes-quota" min="100" step="500">
+            </div>
+            <div id="row-limit-chat" class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Monthly Chat Messages Limit</label>
+                <input type="number" class="form-input" id="svc-chat-limit" min="0" step="500">
+            </div>
+            <div id="row-limit-whatsapp" class="form-group" style="margin-bottom:12px;">
+                <label class="form-label">Monthly WhatsApp Messages Limit</label>
+                <input type="number" class="form-input" id="svc-whatsapp-limit" min="0" step="500">
+            </div>
+
+            <div id="services-error-msg" style="display:none; color:#f87171; font-size:12px; margin-bottom:12px;"></div>
+
+            <div class="modal-actions">
+                <button class="btn btn-outline" onclick="closeServicesModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="saveServices()">Save Services</button>
+            </div>
+        </div>
+    </div>
     </script>
 </body>
 </html>
