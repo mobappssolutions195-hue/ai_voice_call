@@ -272,6 +272,7 @@ class PlatformAdminService:
     @staticmethod
     def get_audit_logs(db: Session, org_id: Optional[str] = None, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
         from app.models.audit import OrganisationAuditLog
+        from app.models.user import User
         q = db.query(OrganisationAuditLog)
         if org_id:
             q = q.filter(OrganisationAuditLog.organisation_id == org_id)
@@ -279,11 +280,20 @@ class PlatformAdminService:
         results = []
         for log in logs:
             org = db.query(Organisation).filter(Organisation.id == log.organisation_id).first()
+            actor_email = None
+            if log.actor_user_id:
+                actor_user = db.query(User).filter(User.id == log.actor_user_id).first()
+                if actor_user:
+                    actor_email = actor_user.email
+            if not actor_email and isinstance(log.new_value, dict):
+                actor_email = log.new_value.get("actor_email") or log.new_value.get("email")
+
             results.append({
                 "id": log.id,
                 "organisation_id": log.organisation_id,
                 "organisation_name": org.name if org else "Unknown",
                 "actor_user_id": log.actor_user_id,
+                "actor_email": actor_email or "System",
                 "action": log.action,
                 "old_value": log.old_value,
                 "new_value": log.new_value,

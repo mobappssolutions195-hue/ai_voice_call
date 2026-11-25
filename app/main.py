@@ -85,7 +85,7 @@ def simulated_call_page():
 @app.get("/demo/agent", include_in_schema=False)
 def agent_workspace_page():
     html_path = os.path.join(os.path.dirname(__file__), "static", "agent_workspace.html")
-    return FileResponse(html_path)
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/admin", include_in_schema=False)
@@ -93,20 +93,20 @@ def agent_workspace_page():
 @app.get("/admin-console", include_in_schema=False)
 def platform_owner_console_page():
     html_path = os.path.join(os.path.dirname(__file__), "static", "platform_owner.html")
-    return FileResponse(html_path)
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.api_route("/campaigns", methods=["GET", "HEAD"], include_in_schema=False)
 def campaigns_page():
     html_path = os.path.join(os.path.dirname(__file__), "static", "campaigns.html")
-    return FileResponse(html_path)
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/reports", include_in_schema=False)
 @app.get("/analytics", include_in_schema=False)
 def reports_dashboard_page():
     html_path = os.path.join(os.path.dirname(__file__), "static", "reports_dashboard.html")
-    return FileResponse(html_path)
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/reports/printable", include_in_schema=False)
@@ -170,7 +170,7 @@ def company_login_page(org_slug: str, db=None):
 @app.api_route("/auth.js", methods=["GET", "HEAD"], include_in_schema=False)
 def get_auth_script():
     js_path = os.path.join(os.path.dirname(__file__), "static", "auth.js")
-    return FileResponse(js_path, media_type="application/javascript")
+    return FileResponse(js_path, media_type="application/javascript", headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/demo", include_in_schema=False)

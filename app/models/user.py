@@ -1,7 +1,7 @@
 import uuid
 from enum import Enum
-from typing import Optional
-from sqlalchemy import String, Boolean, ForeignKey
+from typing import Optional, List, Dict, Any
+from sqlalchemy import String, Boolean, ForeignKey, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin
 
@@ -36,6 +36,12 @@ class User(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     presence_status: Mapped[str] = mapped_column(String(50), default=AgentPresenceStatus.AVAILABLE.value, nullable=False)
+
+    # Work channels assigned within company services: ["voice", "chat", "whatsapp"]
+    work_channels: Mapped[Optional[List[str]]] = mapped_column(JSON, default=list, nullable=True)
+
+    # Optional extra permissions: e.g. {"calls.recordings": true, "customers.export": true, "reports.export": true}
+    permissions: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, default=dict, nullable=True)
 
     # Tenant linkage: Nullable only for platform_owner
     organisation_id: Mapped[Optional[str]] = mapped_column(

@@ -1,3 +1,4 @@
+from typing import List, Optional
 from fastapi import APIRouter, Depends, status, Query
 from sqlalchemy.orm import Session
 from app.core.database import get_db
@@ -52,6 +53,25 @@ def send_chat_message(
         req=msg_in
     )
     return ChatMessageResponse.model_validate(msg)
+
+
+@router.get("/sessions", response_model=List[ChatSessionResponse])
+def list_chat_sessions(
+    channel: Optional[str] = Query(None, description="Optional channel filter (web, whatsapp)"),
+    status: Optional[str] = Query(None, description="Optional status filter"),
+    limit: int = Query(50, description="Max sessions to return"),
+    current_tenant = Depends(get_current_tenant),
+    db: Session = Depends(get_db)
+):
+    """List authenticated customer chat and WhatsApp sessions for the tenant."""
+    from app.models.chat import ChatSession
+    query = db.query(ChatSession).filter(ChatSession.organisation_id == current_tenant.id)
+    if channel:
+        query = query.filter(ChatSession.channel == channel)
+    if status:
+        query = query.filter(ChatSession.status == status)
+    sessions = query.order_by(ChatSession.created_at.desc()).limit(limit).all()
+    return [ChatSessionResponse.model_validate(s) for s in sessions]
 
 
 @router.get("/sessions/{session_id}", response_model=ChatSessionResponse)

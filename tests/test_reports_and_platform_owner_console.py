@@ -352,3 +352,61 @@ def test_html_dashboard_and_printable_pages_served(
     assert res_root_html.status_code == 200
     assert "text/html" in res_root_html.headers["content-type"]
 
+
+def test_platform_owner_audit_escape_html_and_company_switcher(
+    client: TestClient,
+    token_owner: str,
+    token_admin_a: str,
+    token_admin_b: str
+):
+    """
+    Verify:
+    1. escapeHtml is defined in platform_owner.html preventing audit log crash.
+    2. reports_dashboard.html contains companySwitcherWrap for platform owner.
+    3. Platform Owner can switch company context via X-Organisation-ID to see isolated reports.
+    4. Org Admin attempting cross-tenant X-Organisation-ID is rejected.
+    """
+    # 1. Check escapeHtml defined in platform_owner.html
+    res_po = client.get("/platform-owner")
+    assert res_po.status_code == 200
+    assert "function escapeHtml(str)" in res_po.text
+    assert "loadAuditLogs()" in res_po.text
+
+    # 2. Check company switcher in reports_dashboard.html
+    res_rep = client.get("/reports")
+    assert res_rep.status_code == 200
+    assert "companySwitcherWrap" in res_rep.text
+    assert "tenant-select" in res_rep.text
+
+    # Get org IDs
+    res_orgs = client.get("/api/v1/organisations/", headers={"Authorization": f"Bearer {token_owner}"})
+    assert res_orgs.status_code == 200
+    orgs = res_orgs.json()
+    assert len(orgs) >= 2
+    org_a_id = orgs[0]["id"]
+    org_b_id = orgs[1]["id"]
+
+    # Platform Owner fetches report for Org A
+    rep_a = client.get(
+        "/api/v1/reports/comprehensive",
+        headers={"Authorization": f"Bearer {token_owner}", "X-Organisation-ID": org_a_id}
+    )
+    assert rep_a.status_code == 200
+    assert rep_a.json()["organisation_id"] == org_a_id
+
+    # Platform Owner switches to Org B
+    rep_b = client.get(
+        "/api/v1/reports/comprehensive",
+        headers={"Authorization": f"Bearer {token_owner}", "X-Organisation-ID": org_b_id}
+    )
+    assert rep_b.status_code == 200
+    assert rep_b.json()["organisation_id"] == org_b_id
+    assert rep_b.json()["organisation_id"] != rep_a.json()["organisation_id"]
+
+    # Org Admin A attempts to switch to Org B via X-Organisation-ID -> Rejected
+    rep_cross = client.get(
+        "/api/v1/reports/comprehensive",
+        headers={"Authorization": f"Bearer {token_admin_a}", "X-Organisation-ID": org_b_id}
+    )
+    assert rep_cross.status_code in [400, 403]
+

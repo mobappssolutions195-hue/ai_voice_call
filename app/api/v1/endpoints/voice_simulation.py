@@ -129,3 +129,21 @@ def accept_queue_call(
     """
     call = VoiceService.accept_queue_call(db, current_tenant.id, call_id, current_user)
     return CallSessionResponse.model_validate(call)
+
+
+@router.get("/calls", response_model=List[CallSessionResponse])
+def list_calls(
+    status: Optional[str] = Query(None, description="Optional status filter"),
+    limit: int = Query(50, description="Max calls to return"),
+    current_tenant = Depends(get_current_tenant),
+    db: Session = Depends(get_db)
+):
+    """
+    List historical and live voice call sessions for the organisation.
+    """
+    query = db.query(CallSession).filter(CallSession.organisation_id == current_tenant.id)
+    if status:
+        query = query.filter(CallSession.status == status)
+    calls = query.order_by(CallSession.created_at.desc()).limit(limit).all()
+    return [CallSessionResponse.model_validate(c) for c in calls]
+

@@ -130,6 +130,170 @@ def get_supervisor_overview(
     return AgentWorkspaceService.get_supervisor_overview(db, current_tenant.id)
 
 
+@router.get("/performance")
+def get_agent_performance(
+    current_tenant = Depends(get_current_tenant),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    My Performance:
+    Returns the agent's own calls handled and tickets assigned/resolved, strictly scoped to current user.
+    """
+    from app.models.call import CallSession
+    from app.models.ticket import Ticket
+
+    calls = db.query(CallSession).filter(
+        CallSession.organisation_id == current_tenant.id,
+        CallSession.transferred_to_agent_id == current_user.id
+    ).order_by(CallSession.created_at.desc()).limit(20).all()
+
+    tickets = db.query(Ticket).filter(
+        Ticket.organisation_id == current_tenant.id,
+        Ticket.assigned_to_id == current_user.id
+    ).order_by(Ticket.created_at.desc()).limit(20).all()
+
+    total_calls = db.query(CallSession).filter(
+        CallSession.organisation_id == current_tenant.id,
+        CallSession.transferred_to_agent_id == current_user.id
+    ).count()
+
+    total_tickets = db.query(Ticket).filter(
+        Ticket.organisation_id == current_tenant.id,
+        Ticket.assigned_to_id == current_user.id
+    ).count()
+
+    resolved_tickets = db.query(Ticket).filter(
+        Ticket.organisation_id == current_tenant.id,
+        Ticket.assigned_to_id == current_user.id,
+        Ticket.status.in_(["Resolved", "Closed"])
+    ).count()
+
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    recent_tickets_list = []
+    for t in tickets:
+        sla_breached = False
+        if t.sla_due_date:
+            due = t.sla_due_date if t.sla_due_date.tzinfo else t.sla_due_date.replace(tzinfo=timezone.utc)
+            if now > due and t.status not in ["Resolved", "Closed"]:
+                sla_breached = True
+        recent_tickets_list.append({
+            "id": t.id,
+            "ticket_number": t.ticket_number,
+            "customer_name": t.customer_name,
+            "subject": t.subject,
+            "priority": t.priority,
+            "status": t.status,
+            "is_sla_breached": sla_breached,
+            "created_at": t.created_at.isoformat() if t.created_at else None
+        })
+
+    return {
+        "agent_id": current_user.id,
+        "agent_name": current_user.full_name,
+        "total_calls_handled": total_calls,
+        "total_tickets_assigned": total_tickets,
+        "resolved_tickets": resolved_tickets,
+        "resolution_rate": round((resolved_tickets / total_tickets * 100), 1) if total_tickets > 0 else 100.0,
+        "recent_calls": [
+            {
+                "id": c.id,
+                "customer_name": c.customer_name,
+                "caller_number": c.caller_number,
+                "status": c.status,
+                "outcome": c.outcome,
+                "duration_seconds": c.duration_seconds,
+                "created_at": c.created_at.isoformat() if c.created_at else None
+            } for c in calls
+        ],
+        "recent_tickets": recent_tickets_list
+    }
+
+
+@router.get("/team-status")
+def get_team_status(
+    current_tenant = Depends(get_current_tenant),
+    current_user: User = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value, UserRole.SUPERVISOR.value])),
+    db: Session = Depends(get_db)
+):
+    """
+    Team Status:
+    List all staff in the company with their current presence status (Available, On Call, Busy, Wrap-up, Offline).
+    Strictly tenant isolated.
+    """
+    from app.models.user import User
+    from app.models.department import Department
+    from app.models.ticket import Ticket
+
+    users = db.query(User).filter(
+        User.organisation_id == current_tenant.id,
+        User.is_active == True
+    ).order_by(User.full_name.asc()).all()
+
+    roster = []
+    for u in users:
+        dept = db.query(Department).filter(Department.id == u.department_id).first() if u.department_id else None
+        active_tickets = db.query(Ticket).filter(
+            Ticket.organisation_id == current_tenant.id,
+            Ticket.assigned_to_id == u.id,
+            Ticket.status.in_(["New", "Open", "Assigned", "Pending Customer", "Escalated"])
+        ).count()
+        roster.append({
+            "id": u.id,
+            "full_name": u.full_name,
+            "email": u.email,
+            "role": u.role,
+            "department_name": dept.name if dept else "General",
+            "presence_status": u.presence_status or "available",
+            "active_tickets_count": active_tickets
+        })
+
+    summary = {
+        "total": len(roster),
+        "available": sum(1 for r in roster if r["presence_status"] == "available"),
+        "on_call": sum(1 for r in roster if r["presence_status"] == "on_call"),
+        "busy": sum(1 for r in roster if r["presence_status"] == "busy"),
+        "wrap_up": sum(1 for r in roster if r["presence_status"] == "wrap_up"),
+        "offline": sum(1 for r in roster if r["presence_status"] == "offline")
+    }
+
+    return {"summary": summary, "roster": roster}
+
+
+@router.get("/company-settings")
+def get_company_settings(
+    current_tenant = Depends(get_current_tenant),
+    current_user: User = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
+    db: Session = Depends(get_db)
+):
+    """
+    Settings view for own company:
+    Business hours, call settings / greeting, and SLA configuration.
+    """
+    from app.models.organisation import Organisation
+    org = db.query(Organisation).filter(Organisation.id == current_tenant.id).first()
+    if not org:
+        raise ResourceNotFoundException("Organisation")
+
+    return {
+        "organisation_id": org.id,
+        "name": org.name,
+        "slug": org.slug,
+        "enabled_channels": org.enabled_channels or [],
+        "operating_timezone": getattr(org, "timezone", "UTC"),
+        "business_hours": org.business_hours or {},
+        "holidays": org.holidays or [],
+        "call_settings": org.call_settings or {},
+        "sla_threshold_hours": {
+            "urgent": 2,
+            "high": 4,
+            "medium": 24,
+            "low": 48
+        }
+    }
+
+
 @router.websocket("/ws")
 async def workspace_websocket(websocket: WebSocket, token: Optional[str] = Query(None)):
     """

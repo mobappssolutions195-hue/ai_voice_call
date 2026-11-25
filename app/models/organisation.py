@@ -69,6 +69,9 @@ class Organisation(Base, TimestampMixin):
     # Billing Status
     billing_status: Mapped[str] = mapped_column(String(50), default="good_standing", nullable=False, index=True)
 
+    # Setup Checklist
+    setup_checklist: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
+
     # Relationships
     departments = relationship("Department", back_populates="organisation", cascade="all, delete-orphan")
     users = relationship("User", back_populates="organisation", cascade="all, delete-orphan")

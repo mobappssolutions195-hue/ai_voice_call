@@ -29,7 +29,7 @@ def test_sunrise_navigation_and_services(client: TestClient):
     assert nav_data["enabled_channels"] == ["voice"]
 
     titles = [item["title"] for item in nav_data["items"]]
-    assert "Voice" in titles
+    assert any("Voice" in t for t in titles)
     assert "Chat & WhatsApp" not in titles
     assert "Campaigns" not in titles
 

@@ -547,7 +547,7 @@
   <div class="workspace-container">
 
     <!-- Workspace Control Toolbar -->
-    <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 18px; margin-bottom:14px; background:var(--bg-card); border:1px solid var(--border); border-radius:10px;">
+    <div id="workspaceControlToolbar" style="display:none; justify-content:space-between; align-items:center; padding:10px 18px; margin-bottom:14px; background:var(--bg-card); border:1px solid var(--border); border-radius:10px;">
       <div style="display:flex; align-items:center; gap:12px;">
         <div class="nav-tabs" id="workspaceModeTabs" style="display:inline-flex; margin:0;">
           <button class="nav-tab active" id="tabAgentBtn" onclick="switchView('agent')">🎧 Agent Desk</button>
@@ -581,7 +581,7 @@
     </div>
 
     <!-- TAB 1: Human Agent Workspace -->
-    <div class="agent-grid" id="agentLayout">
+    <div class="agent-grid" id="agentLayout" style="display:none;">
 
       <!-- Column 1: Live Unified Queue -->
       <div class="column-panel">
@@ -831,6 +831,328 @@
 
     </div>
 
+    <!-- VIEW 2.5: Team & Staff Management (#team) -->
+    <div id="teamLayout" class="column-panel" style="display:none; padding:24px; min-height:calc(100vh - 120px); gap:20px;">
+      <div style="border-bottom:1px solid var(--border); padding-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <h2 style="font-size:18px; font-weight:700; color:#fff;">👥 Company Team &amp; Staff Members</h2>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Manage supervisors, agents, department routing, and role capability permissions in your company.</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="btn-save" id="btnOpenAddStaffModal" style="background:#10b981; font-weight:600;" onclick="openWorkspaceAddStaffModal()">+ Add Staff Member</button>
+          <button class="btn-save" style="background:#2563eb;" onclick="loadTeamStaffView()">Refresh</button>
+        </div>
+      </div>
+
+      <div style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:18px; overflow-x:auto;">
+        <table class="data-table" style="width:100%; text-align:left; border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="padding:10px; border-bottom:1px solid var(--border);">Name</th>
+              <th style="padding:10px; border-bottom:1px solid var(--border);">Email</th>
+              <th style="padding:10px; border-bottom:1px solid var(--border);">Role</th>
+              <th style="padding:10px; border-bottom:1px solid var(--border);">Department</th>
+              <th style="padding:10px; border-bottom:1px solid var(--border);">Work Channels</th>
+              <th style="padding:10px; border-bottom:1px solid var(--border);">Permissions</th>
+              <th style="padding:10px; border-bottom:1px solid var(--border);">Status</th>
+              <th style="padding:10px; border-bottom:1px solid var(--border);">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="teamStaffTableBody">
+            <tr><td colspan="8" style="text-align:center; color:#64748b; padding:20px;">Loading staff members...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW 3: Settings View (business hours + SLA + Call settings) -->
+    <div id="settingsLayout" class="column-panel" style="display:none; padding:24px; min-height:calc(100vh - 120px); gap:20px;">
+      <div style="border-bottom:1px solid var(--border); padding-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h2 style="font-size:18px; font-weight:700; color:#fff;">⚙️ Company Operational Settings</h2>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Business hours, calling parameters, and SLA escalation thresholds for your company.</div>
+        </div>
+        <button class="btn-save" style="background:#2563eb;" onclick="loadCompanySettingsView()">Refresh</button>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:18px;">
+          <h3 style="font-size:14px; font-weight:600; color:#fff; margin-bottom:14px;">🕒 Business Hours &amp; Timezone</h3>
+          <div style="margin-bottom:12px;">
+            <label style="font-size:11px; color:#94a3b8; text-transform:uppercase; font-weight:600;">Timezone</label>
+            <div id="settingsTimezone" style="font-size:14px; color:#fff; font-weight:600; margin-top:2px;">--</div>
+          </div>
+          <div>
+            <label style="font-size:11px; color:#94a3b8; text-transform:uppercase; font-weight:600;">Standard Operating Hours</label>
+            <div id="settingsHoursList" style="margin-top:6px; display:flex; flex-direction:column; gap:6px;">
+              <div style="font-size:12px; color:#cbd5e1;">Loading hours...</div>
+            </div>
+          </div>
+        </div>
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:18px;">
+          <h3 style="font-size:14px; font-weight:600; color:#fff; margin-bottom:14px;">⏱️ SLA Response &amp; Escalation Thresholds</h3>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div style="background:#1e293b; padding:12px; border-radius:8px; border-left:4px solid #ef4444;">
+              <div style="font-size:11px; color:#f87171; font-weight:700;">URGENT</div>
+              <div id="slaUrgent" style="font-size:16px; font-weight:700; color:#fff; margin-top:4px;">2 hours</div>
+            </div>
+            <div style="background:#1e293b; padding:12px; border-radius:8px; border-left:4px solid #f59e0b;">
+              <div style="font-size:11px; color:#fbbf24; font-weight:700;">HIGH</div>
+              <div id="slaHigh" style="font-size:16px; font-weight:700; color:#fff; margin-top:4px;">4 hours</div>
+            </div>
+            <div style="background:#1e293b; padding:12px; border-radius:8px; border-left:4px solid #3b82f6;">
+              <div style="font-size:11px; color:#60a5fa; font-weight:700;">MEDIUM</div>
+              <div id="slaMedium" style="font-size:16px; font-weight:700; color:#fff; margin-top:4px;">24 hours</div>
+            </div>
+            <div style="background:#1e293b; padding:12px; border-radius:8px; border-left:4px solid #10b981;">
+              <div style="font-size:11px; color:#34d399; font-weight:700;">LOW</div>
+              <div id="slaLow" style="font-size:16px; font-weight:700; color:#fff; margin-top:4px;">48 hours</div>
+            </div>
+          </div>
+          <div style="margin-top:16px; padding-top:12px; border-top:1px solid var(--border);">
+            <div style="font-size:11px; color:#94a3b8; text-transform:uppercase; font-weight:600;">Greeting Text</div>
+            <div id="settingsGreeting" style="font-size:12px; color:#cbd5e1; margin-top:4px; font-style:italic;">--</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 4: Knowledge Base View (#kb) -->
+    <div id="kbLayout" class="column-panel" style="display:none; padding:24px; min-height:calc(100vh - 120px); gap:20px;">
+      <div style="border-bottom:1px solid var(--border); padding-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h2 style="font-size:18px; font-weight:700; color:#fff;">📚 Company Knowledge Base</h2>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;" id="kbSubTitle">Articles, policies, procedures and reference guides for your company.</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <input type="text" id="kbSearchInput" class="input-ctrl" placeholder="Search knowledge..." oninput="filterKbList()" style="width:220px;">
+          <button class="btn-save" id="btnOpenAddDocModal" style="background:#10b981; display:none;" onclick="openAddDocModal()">+ Add Article</button>
+          <button class="btn-save" id="btnOpenAddFaqModal" style="background:#8b5cf6; display:none;" onclick="openAddFaqModal()">+ Add FAQ</button>
+          <button class="btn-save" style="background:#2563eb;" onclick="loadKbView()">Refresh</button>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:300px 1fr; gap:20px; flex:1;">
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:14px; overflow-y:auto; max-height:calc(100vh - 220px);">
+          <div style="font-size:12px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:10px;">Documents &amp; FAQs</div>
+          <div id="kbDocList" style="display:flex; flex-direction:column; gap:6px;">
+            <div style="font-size:12px; color:#64748b; padding:10px;">Loading documents...</div>
+          </div>
+        </div>
+        <div style="background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:20px; overflow-y:auto; max-height:calc(100vh - 220px);">
+          <div id="kbDetailPane">
+            <h3 id="kbDetailTitle" style="font-size:16px; font-weight:700; color:#fff; margin-bottom:8px;">Select a document to read</h3>
+            <div id="kbDetailMeta" style="font-size:11px; color:#94a3b8; margin-bottom:14px;"></div>
+            <div id="kbDetailContent" style="font-size:13px; color:#cbd5e1; line-height:1.6; white-space:pre-wrap;">Select an article or FAQ item from the list on the left to read its full content.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 5: Tickets View (#tickets and #my-tickets) -->
+    <div id="ticketsLayout" class="column-panel" style="display:none; padding:24px; min-height:calc(100vh - 120px); gap:20px;">
+      <div style="border-bottom:1px solid var(--border); padding-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h2 id="ticketsViewTitle" style="font-size:18px; font-weight:700; color:#fff;">🎫 Support Tickets</h2>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Filter and manage support inquiries and complaints.</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <input type="text" id="ticketSearchInput" class="input-ctrl" placeholder="Search ticket # or customer..." oninput="filterTicketsTable()" style="width:220px;">
+          <select id="ticketStatusFilter" class="input-ctrl" style="width:140px;" onchange="loadTicketsView()">
+            <option value="">All Statuses</option>
+            <option value="New">New</option>
+            <option value="Open">Open</option>
+            <option value="Escalated">Escalated</option>
+            <option value="Resolved">Resolved</option>
+          </select>
+          <button class="btn-save" style="background:#059669;" onclick="openNewTicketModal()">+ New Ticket</button>
+          <button class="btn-save" style="background:#2563eb;" onclick="loadTicketsView()">Refresh</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Ticket #</th>
+              <th>Customer</th>
+              <th>Channel</th>
+              <th>Category</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Assigned To</th>
+              <th>SLA Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="allTicketsTableBody">
+            <tr><td colspan="9" style="text-align:center; color:#64748b;">Loading tickets...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW 6: Live Calls & Voice Monitor (#voice-monitor, #voice-calls) -->
+    <div id="voiceCallsLayout" class="column-panel" style="display:none; padding:24px; min-height:calc(100vh - 120px); gap:20px;">
+      <div style="border-bottom:1px solid var(--border); padding-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h2 style="font-size:18px; font-weight:700; color:#fff;">📞 Voice Calls &amp; Live Telephony Monitor</h2>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Real-time call sessions, live queue, and telephony outcomes for your company.</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="btn-save" style="background:linear-gradient(135deg, #10b981, #059669); font-weight:600;" onclick="simulateInboundFromVoiceView()">⚡ Simulate Inbound Call</button>
+          <a href="/demo/call" class="btn-save" style="background:linear-gradient(135deg, #2563eb, #7c3aed); text-decoration:none;">⚡ Open Voice Softphone</a>
+          <button class="btn-save" style="background:#2563eb;" onclick="loadVoiceCallsView()">Refresh</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Call SID</th>
+              <th>Caller</th>
+              <th>Customer Name</th>
+              <th>Direction</th>
+              <th>Department</th>
+              <th>Status</th>
+              <th>Outcome</th>
+              <th>Duration</th>
+            </tr>
+          </thead>
+          <tbody id="voiceCallsTableBody">
+            <tr><td colspan="8" style="text-align:center; color:#64748b;">Loading call sessions...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW 7: Chat & WhatsApp Monitor (#chat, #chat-monitor) -->
+    <div id="chatMonitorLayout" class="column-panel" style="display:none; padding:24px; min-height:calc(100vh - 120px); gap:20px;">
+      <div style="border-bottom:1px solid var(--border); padding-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h2 style="font-size:18px; font-weight:700; color:#fff;">💬 Chat &amp; WhatsApp Engagements</h2>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Web chat conversations and WhatsApp interactions in your company.</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <button class="btn-save" style="background:linear-gradient(135deg, #10b981, #059669); font-weight:600;" onclick="simulateTestWhatsApp()">📱 Simulate WhatsApp Message</button>
+          <button class="btn-save" style="background:linear-gradient(135deg, #3b82f6, #1d4ed8); font-weight:600;" onclick="simulateTestWebChat()">💬 Simulate Web Chat</button>
+          <button class="btn-save" style="background:#2563eb;" onclick="loadChatMonitorView()">Refresh</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Session Token</th>
+              <th>Customer</th>
+              <th>Phone</th>
+              <th>Channel</th>
+              <th>Status</th>
+              <th>Department</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="chatMonitorTableBody">
+            <tr><td colspan="7" style="text-align:center; color:#64748b;">Loading active chat sessions...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW 8: Team Status (#status) -->
+    <div id="teamStatusLayout" class="column-panel" style="display:none; padding:24px; min-height:calc(100vh - 120px); gap:20px;">
+      <div style="border-bottom:1px solid var(--border); padding-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h2 style="font-size:18px; font-weight:700; color:#fff;">👥 Team Presence &amp; Staff Status</h2>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Live availability of supervisors, agents, and staff members across your company.</div>
+        </div>
+        <button class="btn-save" style="background:#2563eb;" onclick="loadTeamStatusView()">Refresh</button>
+      </div>
+      <div id="teamStatusCards" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px; margin-bottom:10px;">
+        <!-- Summary cards rendered dynamically -->
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Staff Member</th>
+              <th>Role</th>
+              <th>Department</th>
+              <th>Presence Status</th>
+              <th>Active Tickets</th>
+            </tr>
+          </thead>
+          <tbody id="teamStatusTableBody">
+            <tr><td colspan="5" style="text-align:center; color:#64748b;">Loading staff status...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- VIEW 9: My Performance (#performance) -->
+    <div id="performanceLayout" class="column-panel" style="display:none; padding:24px; min-height:calc(100vh - 120px); gap:20px;">
+      <div style="border-bottom:1px solid var(--border); padding-bottom:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <h2 style="font-size:18px; font-weight:700; color:#fff;">📈 My Performance &amp; Case History</h2>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">Your personal handled calls, tickets resolved, and SLA adherence.</div>
+        </div>
+        <button class="btn-save" style="background:#2563eb;" onclick="loadPerformanceView()">Refresh</button>
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:16px;">
+        <div class="kpi-card">
+          <div class="kpi-title">Calls Handled</div>
+          <div class="kpi-val" id="myCallsHandled" style="color:#60a5fa;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">Tickets Assigned</div>
+          <div class="kpi-val" id="myTicketsAssigned" style="color:#38bdf8;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">Resolved Tickets</div>
+          <div class="kpi-val" id="myTicketsResolved" style="color:#4ade80;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-title">Resolution Rate</div>
+          <div class="kpi-val" id="myResolutionRate" style="color:#a78bfa;">100%</div>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-top:10px;">
+        <div>
+          <h3 style="font-size:14px; font-weight:600; color:#fff; margin-bottom:10px;">Recent Handled Calls</h3>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Outcome</th>
+                  <th>Duration</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="myCallsTableBody">
+                <tr><td colspan="4" style="text-align:center; color:#64748b;">No handled calls yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3 style="font-size:14px; font-weight:600; color:#fff; margin-bottom:10px;">My Assigned Tickets</h3>
+          <div style="overflow-x:auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ticket #</th>
+                  <th>Customer</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="myTicketsTableBody">
+                <tr><td colspan="4" style="text-align:center; color:#64748b;">No assigned tickets.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <!-- Modal for Creating Manual Ticket -->
@@ -854,19 +1176,20 @@
         <div class="form-group">
           <label>Category</label>
           <select id="ntCategory" class="input-ctrl">
-            <option value="complaint">Complaint</option>
-            <option value="billing">Billing</option>
-            <option value="technical">Technical</option>
-            <option value="general" selected>General</option>
+            <option value="Inquiry">Inquiry</option>
+            <option value="Complaint">Complaint</option>
+            <option value="Technical">Technical</option>
+            <option value="Billing">Billing</option>
+            <option value="General" selected>General</option>
           </select>
         </div>
         <div class="form-group">
           <label>Priority</label>
           <select id="ntPriority" class="input-ctrl">
-            <option value="low">Low (24h)</option>
-            <option value="medium" selected>Medium (8h)</option>
-            <option value="high">High (4h)</option>
-            <option value="urgent">Urgent (1h)</option>
+            <option value="Low">Low (24h)</option>
+            <option value="Medium" selected>Medium (8h)</option>
+            <option value="High">High (4h)</option>
+            <option value="Urgent">Urgent (1h)</option>
           </select>
         </div>
       </div>
@@ -885,14 +1208,102 @@
     </div>
   </div>
 
+  <!-- Modal for Viewing & Updating Ticket Details -->
+  <div id="ticketDetailModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-box" style="max-width:640px; background:#111827; border:1px solid #374151; border-radius:12px; padding:24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <h3 id="tdmRef" style="font-size:16px; font-weight:700; color:#fff;">Ticket Details</h3>
+          <span id="tdmChannel" style="font-size:11px; padding:2px 8px; border-radius:4px; background:#1e293b; color:#38bdf8; text-transform:uppercase;">VOICE</span>
+        </div>
+        <button style="background:none; border:none; color:#94a3b8; font-size:22px; cursor:pointer;" onclick="closeTicketDetailModal()">&times;</button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px; background:#0f172a; padding:12px; border-radius:8px; border:1px solid #1e293b;">
+        <div>
+          <div style="font-size:11px; color:#94a3b8; text-transform:uppercase;">Customer</div>
+          <div id="tdmCustName" style="font-size:13px; font-weight:600; color:#fff;">--</div>
+          <div id="tdmCustPhone" style="font-size:12px; color:#94a3b8;">--</div>
+        </div>
+        <div>
+          <div style="font-size:11px; color:#94a3b8; text-transform:uppercase;">SLA Status / Category</div>
+          <div id="tdmSla" style="font-size:13px; font-weight:600; color:#34d399;">On Track</div>
+          <div id="tdmCategory" style="font-size:12px; color:#94a3b8;">General</div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+        <div>
+          <label style="display:block; font-size:11px; color:#94a3b8; text-transform:uppercase; margin-bottom:4px; font-weight:600;">Status</label>
+          <select id="tdmStatus" class="input-ctrl">
+            <option value="New">New</option>
+            <option value="Open">Open</option>
+            <option value="Assigned">Assigned</option>
+            <option value="Pending Customer">Pending Customer</option>
+            <option value="Escalated">Escalated</option>
+            <option value="Resolved">Resolved</option>
+            <option value="Closed">Closed</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block; font-size:11px; color:#94a3b8; text-transform:uppercase; margin-bottom:4px; font-weight:600;">Priority</label>
+          <select id="tdmPriority" class="input-ctrl">
+            <option value="Low">Low (48h)</option>
+            <option value="Medium">Medium (24h)</option>
+            <option value="High">High (8h)</option>
+            <option value="Urgent">Urgent (2h)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label style="display:block; font-size:11px; color:#94a3b8; text-transform:uppercase; margin-bottom:4px; font-weight:600;">Subject</label>
+        <div id="tdmSubject" style="font-size:13px; font-weight:600; color:#fff; background:#1e293b; padding:8px 12px; border-radius:6px; border:1px solid #334155;">--</div>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label style="display:block; font-size:11px; color:#94a3b8; text-transform:uppercase; margin-bottom:4px; font-weight:600;">Description</label>
+        <div id="tdmDesc" style="font-size:12px; color:#cbd5e1; background:#1e293b; padding:10px 12px; border-radius:6px; border:1px solid #334155; line-height:1.5; max-height:90px; overflow-y:auto; white-space:pre-wrap;">--</div>
+      </div>
+
+      <div style="margin-bottom:14px;">
+        <label style="display:block; font-size:11px; color:#94a3b8; text-transform:uppercase; margin-bottom:4px; font-weight:600;">Add Resolution Note / Comment</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="tdmNewNote" class="input-ctrl" placeholder="Add case update or internal comment..." style="flex:1;">
+          <button type="button" class="btn-save" style="background:#2563eb;" onclick="submitTicketDetailNote()">Add Note</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <label style="display:block; font-size:11px; color:#94a3b8; text-transform:uppercase; margin-bottom:4px; font-weight:600;">Case History &amp; Timeline</label>
+        <div id="tdmCommentsList" style="max-height:110px; overflow-y:auto; background:#0f172a; padding:8px 12px; border-radius:6px; border:1px solid #1e293b; font-size:11px; color:#94a3b8; display:flex; flex-direction:column; gap:6px;">
+          <div>No notes logged yet.</div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <button type="button" id="tdmBtnOpenDesk" class="btn-save" style="background:linear-gradient(135deg, #2563eb, #7c3aed);">🎧 Open in Agent Desk</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn-save" style="background:#475569;" onclick="closeTicketDetailModal()">Close</button>
+          <button type="button" class="btn-save" style="background:#10b981;" onclick="saveTicketDetailChanges()">Save Changes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
-    // State
-    let activeToken = sessionStorage.getItem('access_token') || "";
+    // Global State Variables - Hoisted to prevent Temporal Dead Zone errors
+    let activeToken = sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || "";
     let activeEngagement = null;
     let currentTicketId = null;
     let ws = null;
     let tokens = { bank: null, clinic: null };
     let departments = [];
+    let allKbItems = [];
+    let allLoadedTickets = [];
+    let currentDetailTicketId = null;
+    let cachedCompanyServices = ['voice', 'chat', 'whatsapp', 'campaigns'];
+    let cachedDepartments = [];
 
     async function tryLogin(credsList) {
       for (const cred of credsList) {
@@ -913,12 +1324,12 @@
 
     // Authenticate demo users
     async function initAuth() {
-      const storedToken = sessionStorage.getItem('access_token');
+      const storedToken = sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || "";
       if (storedToken) {
         activeToken = storedToken;
         loadWorkspaceConfig();
         loadDepartments();
-        loadQueue();
+        handleHashChange();
         connectWebSocket();
         return;
       }
@@ -936,7 +1347,7 @@
         activeToken = sessionStorage.getItem('access_token') || tokens.bank || tokens.clinic || "";
         loadWorkspaceConfig();
         loadDepartments();
-        loadQueue();
+        handleHashChange();
         connectWebSocket();
       } catch (e) {
         console.error("Auth init error:", e);
@@ -968,6 +1379,10 @@
       } else if (!isVoice && isChat) {
         if (queueTitle) queueTitle.innerHTML = '<span>💬</span> Chat &amp; Messaging Inbox <span id="queueBadge" style="font-size: 11px; background: #1e3a8a; padding: 2px 7px; border-radius: 10px;">0</span>';
         if (simBtn) simBtn.style.display = 'none';
+      }
+
+      if (window.location.hash) {
+        handleHashChange();
       }
     }
 
@@ -1229,11 +1644,12 @@
       }
 
       try {
+        const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || tokens.bank || '';
         const res = await fetch('/api/v1/tickets/', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${activeToken || tokens.bank}`
+            'Authorization': `Bearer ${token}`
           },
           body: JSON.stringify({
             customer_name: name,
@@ -1260,6 +1676,7 @@
         renderAuditTrail(t.audit_logs || []);
 
         closeNewTicketModal();
+        loadTicketsView();
         alert(`✅ Ticket ${t.ticket_number} created successfully!\nYou can now edit status, resolution notes, and transfer it.`);
       } catch (err) {
         alert("Failed to create ticket: " + err.message);
@@ -1268,14 +1685,17 @@
 
     async function simulateInboundEscalation() {
       try {
-        const token = activeToken || tokens.bank;
-        if (!token) await initAuth();
+        let token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || tokens.bank || '';
+        if (!token) {
+          await initAuth();
+          token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || tokens.bank || '';
+        }
 
         const startRes = await fetch('/api/v1/voice/call/start', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${activeToken || tokens.bank}`
+            'Authorization': `Bearer ${token}`
           },
           body: JSON.stringify({
             caller_number: '+15559998877',
@@ -1289,27 +1709,65 @@
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${activeToken || tokens.bank}`
+            'Authorization': `Bearer ${token}`
           },
           body: JSON.stringify({
-            user_speech_transcript: 'I want to file a formal complaint regarding unauthorized wire transfer fees on my checking account and speak to a manager.'
+            user_speech_transcript: 'I want to file a formal billing complaint and speak to a human supervisor immediately.'
           })
         });
         if (!turnRes.ok) throw new Error(await turnRes.text());
         const turn = await turnRes.json();
 
-        alert(`⚡ Escalated Call Simulated!\n• Ticket: ${turn.created_ticket_number}\n• Department: ${turn.department_queue_name}\n\nClick "Accept" in the Live Queue to open and handle this ticket.`);
+        alert(`⚡ Escalated Call Simulated!\n• Call SID: ${call.call_sid}\n• Ticket: ${turn.created_ticket_number || 'Created'}\n• Department: ${turn.department_queue_name || 'Support'}\n\nClick "Accept" in the Live Queue to open and handle this ticket.`);
         loadQueue();
+        loadTicketsView();
+        loadVoiceCallsView();
       } catch (err) {
         alert("Simulation error: " + err.message);
       }
     }
 
-    // Add Agent Note / Comment
+    // Add Agent Note / Comment / Live Chat Reply
     async function sendAgentNote() {
       const input = document.getElementById('agentMsgInput');
       const val = input.value.trim();
       if (!val) return;
+
+      const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+
+      // If active engagement is chat or whatsapp, send live reply to the customer
+      if (activeEngagement && (activeEngagement.type === 'chat' || activeEngagement.type === 'whatsapp')) {
+        try {
+          const chatRes = await fetch(`/api/v1/chat/sessions/${activeEngagement.sessionId}/messages`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+              sender: 'agent',
+              content: val
+            })
+          });
+          if (chatRes.ok) {
+            const box = document.getElementById('transcriptWindow');
+            box.innerHTML += `<div class="bubble bubble-agent">[AGENT]: ${escapeHtml(val)}</div>`;
+            box.scrollTop = box.scrollHeight;
+            input.value = "";
+            // Also append to ticket comments if ticket linked
+            if (currentTicketId) {
+              fetch(`/api/v1/tickets/${currentTicketId}/comments`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ content: `[${activeEngagement.type.toUpperCase()} Reply]: ${val}`, is_internal: false })
+              }).catch(() => {});
+            }
+            return;
+          }
+        } catch (err) {
+          console.warn("Direct chat send failed, saving as ticket note:", err);
+        }
+      }
 
       if (!currentTicketId) {
         alert("No active customer engagement or ticket is currently open.\n\nTo begin:\n1. Click '⚡ Simulate Inbound Call' in the left queue and click 'Accept', or\n2. Click '+ New Ticket' in the top right to create a new ticket.");
@@ -1321,7 +1779,7 @@
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${activeToken}`
+            'Authorization': `Bearer ${token}`
           },
           body: JSON.stringify({ content: val, is_internal: true })
         });
@@ -1404,25 +1862,805 @@
       } catch (e) {}
     }
 
-    // Switch Views: Agent Workspace vs Supervisor View
-    function switchView(view) {
+    // Switch Views: Agent Workspace vs Supervisor View vs Custom View Sections
+    const ALL_VIEW_IDS = [
+      'teamLayout',
+      'agentLayout',
+      'supervisorLayout',
+      'settingsLayout',
+      'kbLayout',
+      'ticketsLayout',
+      'voiceCallsLayout',
+      'chatMonitorLayout',
+      'teamStatusLayout',
+      'performanceLayout'
+    ];
+
+    function hideAllViews() {
+      ALL_VIEW_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
       const agentBtn = document.getElementById('tabAgentBtn');
       const supBtn = document.getElementById('tabSupBtn');
-      const agentLayout = document.getElementById('agentLayout');
-      const supLayout = document.getElementById('supervisorLayout');
+      if (agentBtn) agentBtn.classList.remove('active');
+      if (supBtn) supBtn.classList.remove('active');
+    }
 
-      if (view === 'agent') {
-        agentBtn.classList.add('active');
-        supBtn.classList.remove('active');
-        agentLayout.style.display = 'grid';
-        supLayout.style.display = 'none';
+    function switchView(view) {
+      view = (view || '').toLowerCase().replace('#', '').trim();
+      hideAllViews();
+      const agentBtn = document.getElementById('tabAgentBtn');
+      const supBtn = document.getElementById('tabSupBtn');
+      const badge = document.getElementById('activeWorkspaceSectionBadge');
+      const modeTabs = document.getElementById('workspaceModeTabs');
+      const controlToolbar = document.getElementById('workspaceControlToolbar');
+      const user = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+
+      const isDedicatedView = ['team', 'staff', 'tickets', 'my-tickets', 'voice-calls', 'voice-monitor', 'chat', 'chat-monitor', 'kb', 'settings', 'status', 'performance'].includes(view);
+      if (controlToolbar) {
+        // Show the top agent queue toolbar only on Agent Desk / Supervisor View, hide on dedicated management modules
+        controlToolbar.style.display = isDedicatedView ? 'none' : 'flex';
+      }
+      if (modeTabs) {
+        if (isDedicatedView) {
+          modeTabs.style.display = 'none';
+        } else {
+          modeTabs.style.display = (user.role === 'agent') ? 'none' : 'inline-flex';
+        }
+      }
+
+      if (view === 'team' || view === 'staff') {
+        const el = document.getElementById('teamLayout');
+        if (el) el.style.display = 'flex';
+        if (badge) badge.textContent = "Team & Staff Management";
+        loadTeamStaffView();
+      } else if (view === 'agent' || view === 'workspace') {
+        if (agentBtn) agentBtn.classList.add('active');
+        if (supBtn) supBtn.classList.remove('active');
+        const el = document.getElementById('agentLayout');
+        if (el) el.style.display = 'grid';
+        if (badge) badge.textContent = "Agent Desk & Real-Time Queue";
         loadQueue();
-      } else {
-        supBtn.classList.add('active');
-        agentBtn.classList.remove('active');
-        agentLayout.style.display = 'none';
-        supLayout.style.display = 'flex';
+      } else if (view === 'supervisor' || view === 'dashboard') {
+        if (supBtn) supBtn.classList.add('active');
+        if (agentBtn) agentBtn.classList.remove('active');
+        const el = document.getElementById('supervisorLayout');
+        if (el) el.style.display = 'flex';
+        if (badge) badge.textContent = "Supervisor Dashboard & Command Center";
         loadSupervisorData();
+      } else if (view === 'settings') {
+        const el = document.getElementById('settingsLayout');
+        if (el) el.style.display = 'flex';
+        if (badge) badge.textContent = "Company Settings: Business Hours & SLA";
+        loadCompanySettingsView();
+      } else if (view === 'kb') {
+        const el = document.getElementById('kbLayout');
+        if (el) el.style.display = 'flex';
+        if (badge) badge.textContent = "Company Knowledge Base & Reference Guides";
+        loadKbView();
+      } else if (view === 'tickets' || view === 'my-tickets') {
+        const el = document.getElementById('ticketsLayout');
+        if (el) el.style.display = 'flex';
+        const title = document.getElementById('ticketsViewTitle');
+        if (title) title.textContent = view === 'my-tickets' ? "🎫 My Assigned Tickets" : "🎫 Company Support Tickets";
+        if (badge) badge.textContent = view === 'my-tickets' ? "My Tickets & Case Queue" : "Company Support Tickets";
+        loadTicketsView(view === 'my-tickets');
+      } else if (view === 'voice-calls' || view === 'voice-monitor') {
+        const el = document.getElementById('voiceCallsLayout');
+        if (el) el.style.display = 'flex';
+        if (badge) badge.textContent = "Voice Telephony Monitor & Live Calls";
+        loadVoiceCallsView();
+      } else if (view === 'chat' || view === 'chat-monitor') {
+        const el = document.getElementById('chatMonitorLayout');
+        if (el) el.style.display = 'flex';
+        if (badge) badge.textContent = "Chat & WhatsApp Live Conversations";
+        loadChatMonitorView();
+      } else if (view === 'status') {
+        const el = document.getElementById('teamStatusLayout');
+        if (el) el.style.display = 'flex';
+        if (badge) badge.textContent = "Team Roster & Live Presence Matrix";
+        loadTeamStatusView();
+      } else if (view === 'performance') {
+        const el = document.getElementById('performanceLayout');
+        if (el) el.style.display = 'flex';
+        if (badge) badge.textContent = "My Performance, Handled Calls & Tickets";
+        loadPerformanceView();
+      } else {
+        // Fallback based on user role
+        const user = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+        if (user.role === 'org_admin') {
+          switchView('team');
+        } else if (user.role === 'supervisor') {
+          switchView('dashboard');
+        } else {
+          switchView('workspace');
+        }
+      }
+    }
+
+    // Export globally for auth.js and other components
+    window.switchView = switchView;
+
+    // Hash Route Dispatcher
+    function handleHashChange() {
+      const hash = (window.location.hash || '').replace('#', '').trim();
+      const urlParams = new URLSearchParams(window.location.search);
+      const viewParam = urlParams.get('view');
+      const target = hash || viewParam;
+
+      const user = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+
+      // Role-specific UI adjustments for toolbar tabs
+      const modeTabs = document.getElementById('workspaceModeTabs');
+      const supBtn = document.getElementById('tabSupBtn');
+      const agentBtn = document.getElementById('tabAgentBtn');
+
+      if (user.role === 'agent') {
+        if (supBtn) supBtn.style.display = 'none'; // Agents cannot access supervisor view
+      } else if (user.role === 'org_admin') {
+        if (modeTabs) {
+          if (target && target !== 'agent' && target !== 'supervisor' && target !== 'workspace') {
+            modeTabs.style.display = 'none';
+          } else {
+            modeTabs.style.display = 'inline-flex';
+          }
+        }
+      } else if (user.role === 'supervisor') {
+        if (modeTabs) {
+          if (target && target !== 'agent' && target !== 'supervisor' && target !== 'workspace' && target !== 'dashboard') {
+            modeTabs.style.display = 'none';
+          } else {
+            modeTabs.style.display = 'inline-flex';
+          }
+        }
+      }
+
+      if (!target) {
+        if (user.role === 'org_admin') switchView('team');
+        else if (user.role === 'supervisor') switchView('dashboard');
+        else switchView('workspace');
+        return;
+      }
+      switchView(target);
+    }
+
+    // ── VIEW LOADERS ────────────────────────────────────────────────────────
+
+    // 1. Settings View Loader
+    async function loadCompanySettingsView() {
+      try {
+        const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+        const res = await fetch('/api/v1/workspace/company-settings', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const tzEl = document.getElementById('settingsTimezone');
+        if (tzEl) tzEl.textContent = data.operating_timezone || 'UTC';
+
+        const hoursList = document.getElementById('settingsHoursList');
+        if (hoursList) {
+          const bh = data.business_hours || {};
+          const days = Object.keys(bh);
+          if (days.length === 0) {
+            hoursList.innerHTML = `<div style="font-size:12px; color:#94a3b8;">Mon - Fri: 09:00 - 18:00 (Standard Operating Schedule)</div>`;
+          } else {
+            hoursList.innerHTML = days.map(d => `
+              <div style="display:flex; justify-content:space-between; font-size:12px; border-bottom:1px solid rgba(255,255,255,0.05); padding:4px 0;">
+                <span style="font-weight:600; text-transform:capitalize; color:#fff;">${escapeHtml(d)}</span>
+                <span style="color:#94a3b8;">${escapeHtml(typeof bh[d] === 'object' ? `${bh[d].open || '09:00'} - ${bh[d].close || '18:00'}` : String(bh[d]))}</span>
+              </div>
+            `).join('');
+          }
+        }
+
+        const greetingEl = document.getElementById('settingsGreeting');
+        if (greetingEl) {
+          const cs = data.call_settings || {};
+          greetingEl.textContent = cs.greeting_text ? `"${cs.greeting_text}"` : "Default AI Telephony Greeting";
+        }
+      } catch (err) {
+        console.warn("Error loading settings view:", err);
+      }
+    }
+
+    // 2. Knowledge Base View Loader
+    async function loadKbView() {
+      try {
+        const user = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+        const sub = document.getElementById('kbSubTitle');
+        if (sub && user.role === 'agent') {
+          sub.textContent = "Knowledge Base (read-only): Training documents, policy guides, and FAQs for your company.";
+        }
+
+        const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+        const [docRes, faqRes] = await Promise.all([
+          fetch('/api/v1/kb/documents', { headers: { 'Authorization': `Bearer ${token}` } }),
+          fetch('/api/v1/kb/faqs', { headers: { 'Authorization': `Bearer ${token}` } })
+        ]);
+
+                const btnDoc = document.getElementById('btnOpenAddDocModal');
+        const btnFaq = document.getElementById('btnOpenAddFaqModal');
+        if (btnDoc) btnDoc.style.display = (user.role === 'org_admin') ? 'inline-block' : 'none';
+        if (btnFaq) btnFaq.style.display = (user.role === 'org_admin') ? 'inline-block' : 'none';
+        const docs = docRes.ok ? await docRes.json() : [];
+        const faqs = faqRes.ok ? await faqRes.json() : [];
+
+        allKbItems = [
+          ...docs.map(d => ({ type: 'doc', id: d.id, title: d.title, category: d.category, content: d.content, date: d.created_at })),
+          ...faqs.map(f => ({ type: 'faq', id: f.id, title: f.question, category: 'FAQ', content: f.answer, date: f.created_at }))
+        ];
+
+        renderKbList(allKbItems);
+        if (allKbItems.length > 0) {
+          displayKbDetail(allKbItems[0]);
+        } else {
+          document.getElementById('kbDetailTitle').textContent = "No articles found";
+          document.getElementById('kbDetailContent').textContent = "There are no knowledge base documents or FAQs published for your company yet.";
+        }
+      } catch (err) {
+        console.warn("Error loading KB view:", err);
+      }
+    }
+
+    function renderKbList(items) {
+      const listEl = document.getElementById('kbDocList');
+      if (!listEl) return;
+      if (items.length === 0) {
+        listEl.innerHTML = `<div style="font-size:12px; color:#64748b; padding:10px;">No articles match search.</div>`;
+        return;
+      }
+      listEl.innerHTML = items.map((item, idx) => `
+        <div onclick="selectKbItem(${idx})" style="padding:10px 12px; border-radius:6px; background:#1e293b; border:1px solid #334155; cursor:pointer; transition:border-color 0.15s;" class="kb-item-card">
+          <div style="font-size:11px; color:#38bdf8; font-weight:700; text-transform:uppercase;">${item.type === 'faq' ? '❓ FAQ' : '📄 Doc'} &bull; ${escapeHtml(item.category || 'General')}</div>
+          <div style="font-size:13px; font-weight:600; color:#fff; margin-top:3px;">${escapeHtml(item.title)}</div>
+        </div>
+      `).join('');
+    }
+
+    function selectKbItem(idx) {
+      if (allKbItems[idx]) displayKbDetail(allKbItems[idx]);
+    }
+
+    function displayKbDetail(item) {
+      const titleEl = document.getElementById('kbDetailTitle');
+      const metaEl = document.getElementById('kbDetailMeta');
+      const contentEl = document.getElementById('kbDetailContent');
+      if (titleEl) titleEl.textContent = item.title;
+      if (metaEl) metaEl.textContent = `Category: ${item.category || 'General'} | Type: ${item.type.toUpperCase()}`;
+      if (contentEl) contentEl.textContent = item.content || "No content available.";
+    }
+
+    function filterKbList() {
+      const q = (document.getElementById('kbSearchInput').value || '').toLowerCase().trim();
+      if (!q) {
+        renderKbList(allKbItems);
+        return;
+      }
+      const filtered = allKbItems.filter(i => (i.title && i.title.toLowerCase().includes(q)) || (i.content && i.content.toLowerCase().includes(q)));
+      renderKbList(filtered);
+    }
+
+    // 3. Tickets View Loader (#tickets / #my-tickets)
+    async function loadTicketsView(isMyTickets = false) {
+      try {
+        const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+        const user = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+        let url = '/api/v1/tickets/';
+        const params = new URLSearchParams();
+        if (isMyTickets && user.id) {
+          params.append('assigned_to_id', user.id);
+        }
+        const statusEl = document.getElementById('ticketStatusFilter');
+        const statusVal = statusEl ? statusEl.value : '';
+        if (statusVal) params.append('status', statusVal);
+
+        if ([...params].length > 0) url += `?${params.toString()}`;
+
+        const res = await fetch(url, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const tbody = document.getElementById('allTicketsTableBody');
+        if (!tbody) return;
+
+        if (!res.ok) {
+          tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:#ef4444; padding:20px;">Could not load tickets (Status: ${res.status}).</td></tr>`;
+          return;
+        }
+
+        allLoadedTickets = await res.json();
+        renderTicketsTable(allLoadedTickets);
+      } catch (err) {
+        console.warn("Error loading tickets view:", err);
+        const tbody = document.getElementById('allTicketsTableBody');
+        if (tbody) tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:#ef4444; padding:20px;">Error loading tickets: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function renderTicketsTable(tickets) {
+      const tbody = document.getElementById('allTicketsTableBody');
+      if (!tbody) return;
+      if (!tickets || tickets.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:#64748b; padding:20px;">No tickets found. Click <strong>+ New Ticket</strong> to create one.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = tickets.map(t => {
+        const pColor = t.priority === 'Urgent' ? '#ef4444' : (t.priority === 'High' ? '#f59e0b' : (t.priority === 'Medium' ? '#38bdf8' : '#94a3b8'));
+        const sBg = t.status === 'Resolved' || t.status === 'Closed' ? 'rgba(16,185,129,0.2)' : (t.status === 'Escalated' ? 'rgba(239,68,68,0.2)' : 'rgba(59,130,246,0.2)');
+        const sColor = t.status === 'Resolved' || t.status === 'Closed' ? '#6ee7b7' : (t.status === 'Escalated' ? '#fca5a5' : '#93c5fd');
+
+        return `
+          <tr>
+            <td><span class="ref-badge" style="cursor:pointer;" onclick="openTicketDetailModal('${t.id}')">${escapeHtml(t.ticket_number)}</span></td>
+            <td style="font-weight:600; color:#fff;">${escapeHtml(t.customer_name)}<div style="font-size:11px; color:#94a3b8; font-weight:400;">${escapeHtml(t.customer_phone || '')}</div></td>
+            <td><span style="font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600;">${t.channel === 'whatsapp' ? '📱 WhatsApp' : (t.channel === 'chat' ? '💬 Web' : '📞 Voice')}</span></td>
+            <td>${escapeHtml(t.category)}</td>
+            <td><strong style="color:${pColor};">${escapeHtml(t.priority)}</strong></td>
+            <td><span class="presence-pill" style="background:${sBg}; color:${sColor}; border:1px solid ${sColor}40;">${escapeHtml(t.status)}</span></td>
+            <td>${escapeHtml(t.assigned_to_name || 'Unassigned')}</td>
+            <td>${t.is_sla_breached ? '<span style="color:#ef4444; font-weight:700;">⚠️ BREACHED</span>' : '<span style="color:#34d399; font-weight:600;">🟢 On Track</span>'}</td>
+            <td>
+              <div style="display:flex; gap:6px;">
+                <button class="btn-save" style="padding:4px 8px; font-size:11px; background:#3b82f6;" onclick="openTicketDetailModal('${t.id}')">
+                  View
+                </button>
+                <button class="btn-save" style="padding:4px 8px; font-size:11px; background:#059669;" onclick="switchView('agent'); selectEngagement('${t.id}', 'call');">
+                  Desk
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filterTicketsTable() {
+      const q = (document.getElementById('ticketSearchInput').value || '').toLowerCase().trim();
+      if (!q) {
+        renderTicketsTable(allLoadedTickets);
+        return;
+      }
+      const filtered = allLoadedTickets.filter(t => 
+        (t.ticket_number && t.ticket_number.toLowerCase().includes(q)) ||
+        (t.customer_name && t.customer_name.toLowerCase().includes(q)) ||
+        (t.customer_phone && t.customer_phone.toLowerCase().includes(q)) ||
+        (t.subject && t.subject.toLowerCase().includes(q)) ||
+        (t.category && t.category.toLowerCase().includes(q))
+      );
+      renderTicketsTable(filtered);
+    }
+
+    // Ticket Detail Modal Functions
+    async function openTicketDetailModal(ticketId) {
+      currentDetailTicketId = ticketId;
+      const modal = document.getElementById('ticketDetailModal');
+      if (!modal) return;
+      modal.style.display = 'flex';
+
+      document.getElementById('tdmRef').textContent = "Loading...";
+      document.getElementById('tdmCustName').textContent = "Loading...";
+      document.getElementById('tdmCustPhone').textContent = "";
+      document.getElementById('tdmSubject').textContent = "";
+      document.getElementById('tdmDesc').textContent = "";
+      document.getElementById('tdmCommentsList').innerHTML = `<div style="padding:10px; color:#64748b;">Loading details & comments...</div>`;
+
+      try {
+        const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+        const res = await fetch(`/api/v1/tickets/${ticketId}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const t = await res.json();
+
+        document.getElementById('tdmRef').textContent = `Ticket ${t.ticket_number}`;
+        document.getElementById('tdmChannel').textContent = (t.channel || 'voice').toUpperCase();
+        document.getElementById('tdmCustName').textContent = t.customer_name || 'Customer';
+        document.getElementById('tdmCustPhone').textContent = t.customer_phone ? `📞 ${t.customer_phone}` : '';
+        document.getElementById('tdmCategory').textContent = `Category: ${t.category || 'General'}`;
+        document.getElementById('tdmStatus').value = t.status || 'New';
+        document.getElementById('tdmPriority').value = t.priority || 'Medium';
+        document.getElementById('tdmSubject').textContent = t.subject || 'No subject';
+        document.getElementById('tdmDesc').textContent = t.description || 'No description provided.';
+
+        const slaEl = document.getElementById('tdmSla');
+        if (t.is_sla_breached) {
+          slaEl.innerHTML = `<span style="color:#ef4444; font-weight:700;">⚠️ SLA BREACHED</span>`;
+        } else {
+          slaEl.innerHTML = `<span style="color:#34d399; font-weight:700;">🟢 On Track</span>`;
+        }
+
+        const comments = t.comments || [];
+        const clEl = document.getElementById('tdmCommentsList');
+        if (comments.length === 0) {
+          clEl.innerHTML = `<div style="padding:8px; color:#64748b;">No comments or updates logged yet.</div>`;
+        } else {
+          clEl.innerHTML = comments.map(c => `
+            <div style="padding:6px 8px; border-radius:6px; background:#1e293b; border-bottom:1px solid #334155;">
+              <div style="display:flex; justify-content:space-between; font-weight:600; color:#e2e8f0; font-size:11px;">
+                <span>${escapeHtml(c.actor_name || 'Staff')}</span>
+                <span style="color:#64748b; font-size:10px;">${c.created_at || ''}</span>
+              </div>
+              <div style="color:#cbd5e1; font-size:12px; margin-top:2px;">${escapeHtml(c.comment)}</div>
+            </div>
+          `).join('');
+        }
+
+        const openDeskBtn = document.getElementById('tdmBtnOpenDesk');
+        if (openDeskBtn) {
+          openDeskBtn.onclick = () => {
+            closeTicketDetailModal();
+            switchView('agent');
+            selectEngagement(t.id, 'call');
+          };
+        }
+      } catch (err) {
+        alert("Failed to load ticket details: " + err.message);
+      }
+    }
+
+    function closeTicketDetailModal() {
+      const modal = document.getElementById('ticketDetailModal');
+      if (modal) modal.style.display = 'none';
+      currentDetailTicketId = null;
+    }
+
+    async function saveTicketDetailChanges() {
+      if (!currentDetailTicketId) return;
+      const status = document.getElementById('tdmStatus').value;
+      const priority = document.getElementById('tdmPriority').value;
+      const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+
+      try {
+        const res = await fetch(`/api/v1/tickets/${currentDetailTicketId}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ status, priority })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        alert("Ticket updated successfully!");
+        closeTicketDetailModal();
+        loadTicketsView();
+      } catch (err) {
+        alert("Failed to update ticket: " + err.message);
+      }
+    }
+
+    async function submitTicketDetailNote() {
+      if (!currentDetailTicketId) return;
+      const noteInput = document.getElementById('tdmNewNote');
+      const val = noteInput.value.trim();
+      if (!val) return;
+      const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+
+      try {
+        const res = await fetch(`/api/v1/tickets/${currentDetailTicketId}/comments`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ comment: val, is_internal: false })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        noteInput.value = '';
+        openTicketDetailModal(currentDetailTicketId);
+      } catch (err) {
+        alert("Failed to add note: " + err.message);
+      }
+    }
+
+    // 4. Voice Calls Monitor Loader (#voice-calls / #voice-monitor)
+    async function loadVoiceCallsView() {
+      try {
+        const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+        const tbody = document.getElementById('voiceCallsTableBody');
+        if (!tbody) return;
+
+        const res = await fetch('/api/v1/voice/calls', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        let calls = [];
+        if (res.ok) {
+          calls = await res.json();
+        } else {
+          const qRes = await fetch('/api/v1/voice/queue', { headers: { 'Authorization': `Bearer ${token}` } });
+          if (qRes.ok) calls = await qRes.json();
+        }
+
+        if (!calls || calls.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#64748b; padding:24px;">No voice calls recorded for this company yet.<br><span style="font-size:12px; color:#38bdf8;">Click <strong>⚡ Simulate Inbound Call</strong> above to test an incoming call.</span></td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = calls.map(c => {
+          const sid = c.call_sid || (c.id ? c.id.substring(0, 10) : 'CALL');
+          const caller = c.caller_number || '--';
+          const name = c.customer_name || 'Caller';
+          const dir = (c.direction || 'inbound').toUpperCase();
+          const dept = c.department_name || (c.department_id ? 'Triage / Service' : 'General');
+          const st = c.status || 'in_progress';
+          const outcome = c.outcome || (c.ai_handled ? 'ai_handled' : 'in_queue');
+          const dur = c.duration_seconds ? `${c.duration_seconds}s` : (c.waiting_duration_seconds ? `${c.waiting_duration_seconds}s` : '--');
+
+          return `
+            <tr>
+              <td><span class="ref-badge">${escapeHtml(sid)}</span></td>
+              <td>${escapeHtml(caller)}</td>
+              <td style="font-weight:600; color:#fff;">${escapeHtml(name)}</td>
+              <td><span style="font-size:11px; text-transform:uppercase; color:#38bdf8;">${escapeHtml(dir)}</span></td>
+              <td>${escapeHtml(dept)}</td>
+              <td><span class="presence-pill pres-${st === 'completed' ? 'available' : 'on_call'}">${escapeHtml(st)}</span></td>
+              <td><span style="color:#94a3b8; font-size:12px;">${escapeHtml(outcome)}</span></td>
+              <td>${escapeHtml(dur)}</td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        console.warn("Error loading voice calls view:", err);
+      }
+    }
+
+    async function simulateInboundFromVoiceView() {
+      try {
+        await simulateInboundEscalation();
+        await loadVoiceCallsView();
+      } catch (err) {
+        console.warn("Simulation err:", err);
+      }
+    }
+
+    // 5. Chat & WhatsApp Monitor Loader (#chat / #chat-monitor)
+    async function loadChatMonitorView() {
+      try {
+        const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+        const tbody = document.getElementById('chatMonitorTableBody');
+        if (!tbody) return;
+
+        const res = await fetch('/api/v1/chat/sessions', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        let sessions = [];
+        if (res.ok) {
+          sessions = await res.json();
+        } else {
+          const qRes = await fetch('/api/v1/workspace/queue', { headers: { 'Authorization': `Bearer ${token}` } });
+          if (qRes.ok) {
+            const allQ = await qRes.json();
+            sessions = allQ.filter(item => item.channel === 'chat' || item.channel === 'whatsapp');
+          }
+        }
+
+        if (!sessions || sessions.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b; padding:24px;">No active or past chat/WhatsApp sessions.<br><span style="font-size:12px; color:#38bdf8;">Click <strong>📱 Simulate WhatsApp</strong> or <strong>💬 Simulate Web Chat</strong> above to start a conversation.</span></td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = sessions.map(s => {
+          const sid = s.session_token || (s.id ? s.id.substring(0, 10) : 'CHAT');
+          const name = s.customer_name || 'Guest';
+          const phone = s.customer_phone || '--';
+          const ch = s.channel || 'web';
+          const st = s.status || 'active';
+          const dept = s.department_name || (s.department_id ? 'Support' : 'General');
+          const targetId = s.id || s.session_id || s.session_token;
+
+          return `
+            <tr>
+              <td><span class="ref-badge">${escapeHtml(sid)}</span></td>
+              <td style="font-weight:600; color:#fff;">${escapeHtml(name)}</td>
+              <td>${escapeHtml(phone)}</td>
+              <td><span style="font-size:11px; text-transform:uppercase; color:${ch === 'whatsapp' ? '#4ade80' : '#a78bfa'}; font-weight:700;">${ch === 'whatsapp' ? '📱 WhatsApp' : '💬 Web Chat'}</span></td>
+              <td><span class="presence-pill pres-on_call">${escapeHtml(st)}</span></td>
+              <td>${escapeHtml(dept)}</td>
+              <td>
+                <button class="btn-save" style="padding:4px 10px; font-size:11px; background:#2563eb;" onclick="openChatInDesk('${targetId}')">
+                  Open Chat
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        console.warn("Error loading chat monitor view:", err);
+      }
+    }
+
+    function openChatInDesk(sessionId) {
+      switchView('agent');
+      selectEngagement(sessionId, 'chat');
+    }
+
+    async function simulateTestWhatsApp() {
+      try {
+        const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+        const sessRes = await fetch('/api/v1/chat/sessions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            customer_name: "Emily Watson",
+            customer_phone: "+15559876543",
+            channel: "whatsapp"
+          })
+        });
+        if (!sessRes.ok) throw new Error(await sessRes.text());
+        const session = await sessRes.json();
+
+        await fetch(`/api/v1/chat/sessions/${session.id}/messages`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            sender: "customer",
+            content: "Hello, I am messaging via WhatsApp regarding an urgent appointment reschedule request."
+          })
+        });
+
+        alert(`📱 WhatsApp Simulation Initiated!\n• Session: ${session.session_token}\n• Customer: Emily Watson\n• Channel: WhatsApp\n\nClick 'Open Chat' to interact live with the customer.`);
+        await loadChatMonitorView();
+        await loadQueue();
+      } catch (err) {
+        alert("WhatsApp simulation error: " + err.message);
+      }
+    }
+
+    async function simulateTestWebChat() {
+      try {
+        const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+        const sessRes = await fetch('/api/v1/chat/sessions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            customer_name: "Robert Langdon",
+            customer_phone: "+15554321098",
+            channel: "web"
+          })
+        });
+        if (!sessRes.ok) throw new Error(await sessRes.text());
+        const session = await sessRes.json();
+
+        await fetch(`/api/v1/chat/sessions/${session.id}/messages`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            sender: "customer",
+            content: "Hi, I have a question about billing copays and doctor availability."
+          })
+        });
+
+        alert(`💬 Web Chat Simulation Initiated!\n• Session: ${session.session_token}\n• Customer: Robert Langdon\n\nClick 'Open Chat' to open live chat.`);
+        await loadChatMonitorView();
+        await loadQueue();
+      } catch (err) {
+        alert("Web Chat simulation error: " + err.message);
+      }
+    }
+
+    // 6. Team Status Loader (#status)
+    async function loadTeamStatusView() {
+      try {
+        const res = await fetch('/api/v1/workspace/team-status', {
+          headers: { 'Authorization': `Bearer ${activeToken}` }
+        });
+        if (!res.ok) return;
+
+        const data = await res.json();
+        const summary = data.summary || {};
+        const cardsEl = document.getElementById('teamStatusCards');
+        if (cardsEl) {
+          cardsEl.innerHTML = `
+            <div class="kpi-card" style="padding:12px;">
+              <div class="kpi-title">Total Staff</div>
+              <div class="kpi-val" style="font-size:20px;">${summary.total || 0}</div>
+            </div>
+            <div class="kpi-card" style="padding:12px;">
+              <div class="kpi-title" style="color:#4ade80;">Available</div>
+              <div class="kpi-val" style="font-size:20px; color:#4ade80;">${summary.available || 0}</div>
+            </div>
+            <div class="kpi-card" style="padding:12px;">
+              <div class="kpi-title" style="color:#60a5fa;">On Call</div>
+              <div class="kpi-val" style="font-size:20px; color:#60a5fa;">${summary.on_call || 0}</div>
+            </div>
+            <div class="kpi-card" style="padding:12px;">
+              <div class="kpi-title" style="color:#fde047;">Busy</div>
+              <div class="kpi-val" style="font-size:20px; color:#fde047;">${summary.busy || 0}</div>
+            </div>
+            <div class="kpi-card" style="padding:12px;">
+              <div class="kpi-title" style="color:#94a3b8;">Offline</div>
+              <div class="kpi-val" style="font-size:20px; color:#94a3b8;">${summary.offline || 0}</div>
+            </div>
+          `;
+        }
+
+        const tbody = document.getElementById('teamStatusTableBody');
+        if (tbody) {
+          const roster = data.roster || [];
+          if (roster.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#64748b; padding:20px;">No team members registered.</td></tr>`;
+            return;
+          }
+          tbody.innerHTML = roster.map(m => `
+            <tr>
+              <td style="font-weight:600; color:#fff;">${escapeHtml(m.full_name)}<br><span style="font-size:11px; color:#64748b; font-weight:400;">${escapeHtml(m.email)}</span></td>
+              <td><span style="font-size:11px; text-transform:uppercase; color:#94a3b8;">${escapeHtml(m.role)}</span></td>
+              <td>${escapeHtml(m.department_name)}</td>
+              <td><span class="presence-pill pres-${m.presence_status}">${m.presence_status.toUpperCase()}</span></td>
+              <td><span style="font-weight:600; color:#38bdf8;">${m.active_tickets_count}</span> open tickets</td>
+            </tr>
+          `).join('');
+        }
+      } catch (err) {
+        console.warn("Error loading team status view:", err);
+      }
+    }
+
+    // 7. My Performance Loader (#performance)
+    async function loadPerformanceView() {
+      try {
+        const res = await fetch('/api/v1/workspace/performance', {
+          headers: { 'Authorization': `Bearer ${activeToken}` }
+        });
+        if (!res.ok) return;
+
+        const data = await res.json();
+        document.getElementById('myCallsHandled').textContent = data.total_calls_handled;
+        document.getElementById('myTicketsAssigned').textContent = data.total_tickets_assigned;
+        document.getElementById('myTicketsResolved').textContent = data.resolved_tickets;
+        document.getElementById('myResolutionRate').textContent = `${data.resolution_rate}%`;
+
+        // Render handled calls
+        const callsBody = document.getElementById('myCallsTableBody');
+        if (callsBody) {
+          const calls = data.recent_calls || [];
+          if (calls.length === 0) {
+            callsBody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b; padding:14px;">No handled calls yet.</td></tr>`;
+          } else {
+            callsBody.innerHTML = calls.map(c => `
+              <tr>
+                <td style="font-weight:600; color:#fff;">${escapeHtml(c.customer_name || 'Caller')}</td>
+                <td><span class="presence-pill pres-available">${escapeHtml(c.outcome || 'Handled')}</span></td>
+                <td>${c.duration_seconds ? `${c.duration_seconds}s` : '--'}</td>
+                <td style="font-size:11px; color:#94a3b8;">${c.created_at ? c.created_at.substring(0,10) : '--'}</td>
+              </tr>
+            `).join('');
+          }
+        }
+
+        // Render assigned tickets
+        const ticketsBody = document.getElementById('myTicketsTableBody');
+        if (ticketsBody) {
+          const tickets = data.recent_tickets || [];
+          if (tickets.length === 0) {
+            ticketsBody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b; padding:14px;">No assigned tickets.</td></tr>`;
+          } else {
+            ticketsBody.innerHTML = tickets.map(t => `
+              <tr>
+                <td><span class="ref-badge">${escapeHtml(t.ticket_number)}</span></td>
+                <td style="font-weight:600; color:#fff;">${escapeHtml(t.customer_name)}</td>
+                <td><strong style="color:${t.priority === 'Urgent' ? '#ef4444' : '#3b82f6'};">${escapeHtml(t.priority)}</strong></td>
+                <td><span class="presence-pill" style="background:#1e293b; color:#cbd5e1;">${escapeHtml(t.status)}</span></td>
+              </tr>
+            `).join('');
+          }
+        }
+      } catch (err) {
+        console.warn("Error loading performance view:", err);
       }
     }
 
@@ -1495,15 +2733,497 @@
       return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    function bootstrapWorkspace() {
+      window.switchView = switchView;
       initAuth();
+      window.removeEventListener('hashchange', handleHashChange);
+      window.addEventListener('hashchange', handleHashChange);
+      handleHashChange();
       setInterval(() => {
-        if (document.getElementById('supervisorLayout').style.display === 'flex') {
+        const sup = document.getElementById('supervisorLayout');
+        if (sup && sup.style.display === 'flex') {
           loadSupervisorData();
         }
       }, 5000);
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', bootstrapWorkspace);
+    } else {
+      bootstrapWorkspace();
+    }
+
+    // --- Team & Staff View Functions for Org Admin ---
+    async function loadTeamStaffView() {
+      const user = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+      const tbody = document.getElementById('teamStaffTableBody');
+      const addBtn = document.getElementById('btnOpenAddStaffModal');
+      if (addBtn) {
+        addBtn.style.display = (user.role === 'org_admin') ? 'inline-block' : 'none';
+      }
+
+      try {
+        const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+        const [usersRes, meRes, deptRes] = await Promise.all([
+          fetch('/api/v1/users/', { headers: { 'Authorization': 'Bearer ' + token } }),
+          fetch('/api/v1/workspace/company-settings', { headers: { 'Authorization': 'Bearer ' + token } }),
+          fetch('/api/v1/departments/', { headers: { 'Authorization': 'Bearer ' + token } })
+        ]);
+
+        if (deptRes.ok) {
+          cachedDepartments = await deptRes.json();
+        }
+        if (meRes.ok) {
+          const orgData = await meRes.json();
+          cachedCompanyServices = orgData.enabled_channels || ['voice', 'chat', 'whatsapp', 'campaigns'];
+        }
+
+        if (!usersRes.ok) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#ef4444; padding:20px;">Failed to load staff (HTTP ' + usersRes.status + ')</td></tr>';
+          return;
+        }
+
+        const staffList = await usersRes.json();
+        if (!staffList || staffList.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#94a3b8; padding:20px;">No staff members found in this company.</td></tr>';
+          return;
+        }
+
+        const deptMap = {};
+        cachedDepartments.forEach(d => { deptMap[d.id] = d.name; });
+
+        tbody.innerHTML = staffList.map(u => {
+          const channels = (u.work_channels && u.work_channels.length > 0)
+            ? u.work_channels.map(c => '<span style="display:inline-block; font-size:10px; background:#1e293b; border:1px solid #334155; padding:2px 6px; border-radius:4px; margin-right:4px;">' + c + '</span>').join('')
+            : '<span style="color:#64748b; font-size:11px;">Default All</span>';
+
+          const perms = [];
+          if (u.permissions) {
+            if (u.permissions['calls.recordings']) perms.push('recordings');
+            if (u.permissions['customers.export']) perms.push('cust.export');
+            if (u.permissions['reports.export']) perms.push('rep.export');
+          }
+          const permsDisplay = perms.length > 0
+            ? perms.map(p => '<span style="display:inline-block; font-size:10px; background:#312e81; color:#c7d2fe; padding:2px 6px; border-radius:4px; margin-right:4px;">' + p + '</span>').join('')
+            : '<span style="color:#64748b; font-size:11px;">None</span>';
+
+          const statusBadge = u.is_active
+            ? '<span style="background:rgba(16,185,129,0.15); color:#34d399; border:1px solid rgba(16,185,129,0.4); padding:3px 8px; border-radius:4px; font-size:11px; font-weight:600;">Active</span>'
+            : '<span style="background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); padding:3px 8px; border-radius:4px; font-size:11px; font-weight:600;">Disabled</span>';
+
+          const deptName = u.department_id ? (deptMap[u.department_id] || 'Support') : 'General';
+
+          let actionsHtml = '<span style="color:#64748b; font-size:11px;">--</span>';
+          if (user.role === 'org_admin') {
+            const btnColor = u.is_active ? '#ef4444' : '#10b981';
+            const btnLabel = u.is_active ? 'Disable' : 'Enable';
+            actionsHtml = '<div style="display:flex; gap:6px;">' +
+              '<button class="btn-save" style="padding:4px 8px; font-size:11px; background:' + btnColor + ';" onclick="toggleWorkspaceStaffStatus(\'' + u.id + '\', ' + u.is_active + ')">' + btnLabel + '</button>' +
+              '<button class="btn-save" style="padding:4px 8px; font-size:11px; background:#475569;" onclick="resetWorkspaceStaffPassword(\'' + u.id + '\', \'' + escapeHtml(u.full_name).replace(/'/g, '&#39;') + '\')">Reset Pwd</button>' +
+              '</div>';
+          }
+
+          return '<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">' +
+            '<td style="padding:12px 10px;"><strong>' + escapeHtml(u.full_name) + '</strong></td>' +
+            '<td style="padding:12px 10px; color:#cbd5e1;">' + escapeHtml(u.email) + '</td>' +
+            '<td style="padding:12px 10px;"><span style="background:#1e3a8a; color:#93c5fd; padding:3px 8px; border-radius:4px; font-size:11px; font-weight:600;">' + u.role.toUpperCase() + '</span></td>' +
+            '<td style="padding:12px 10px; color:#cbd5e1;">' + escapeHtml(deptName) + '</td>' +
+            '<td style="padding:12px 10px;">' + channels + '</td>' +
+            '<td style="padding:12px 10px;">' + permsDisplay + '</td>' +
+            '<td style="padding:12px 10px;">' + statusBadge + '</td>' +
+            '<td style="padding:12px 10px;">' + actionsHtml + '</td>' +
+            '</tr>';
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#ef4444; padding:20px;">Error loading staff list: ' + err.message + '</td></tr>';
+      }
+    }
+
+    async function openWorkspaceAddStaffModal() {
+      const user = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+      const token = activeToken || sessionStorage.getItem('access_token') || sessionStorage.getItem('token') || '';
+      const orgName = user.organisation_name || 'My Company';
+      document.getElementById('staffFormCompany').value = orgName;
+      document.getElementById('staffFormName').value = '';
+      document.getElementById('staffFormEmail').value = '';
+      document.getElementById('staffFormPassword').value = '';
+      document.getElementById('workspaceStaffError').style.display = 'none';
+
+      if (cachedDepartments.length === 0 && token) {
+        try {
+          const deptRes = await fetch('/api/v1/departments/', { headers: { 'Authorization': 'Bearer ' + token } });
+          if (deptRes.ok) cachedDepartments = await deptRes.json();
+        } catch (_) {}
+      }
+
+      const deptSelect = document.getElementById('staffFormDepartment');
+      if (deptSelect) {
+        deptSelect.innerHTML = '<option value="">General Support</option>';
+        cachedDepartments.forEach(d => {
+          deptSelect.innerHTML += '<option value="' + d.id + '">' + escapeHtml(d.name) + '</option>';
+        });
+      }
+
+      const voiceCb = document.getElementById('wcVoice');
+      const chatCb = document.getElementById('wcChat');
+      const waCb = document.getElementById('wcWhatsapp');
+
+      if (voiceCb) {
+        const hasVoice = cachedCompanyServices.includes('voice');
+        voiceCb.disabled = !hasVoice;
+        voiceCb.checked = hasVoice;
+      }
+      if (chatCb) {
+        const hasChat = cachedCompanyServices.includes('chat');
+        chatCb.disabled = !hasChat;
+        chatCb.checked = hasChat;
+      }
+      if (waCb) {
+        const hasWa = cachedCompanyServices.includes('whatsapp');
+        waCb.disabled = !hasWa;
+        waCb.checked = hasWa;
+      }
+
+      document.getElementById('workspaceAddStaffModal').style.display = 'flex';
+    }
+
+    function closeWorkspaceAddStaffModal() {
+      document.getElementById('workspaceAddStaffModal').style.display = 'none';
+    }
+
+    function generateWorkspaceStaffPassword() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$";
+      let pass = "StaffPass";
+      for (let i = 0; i < 4; i++) {
+        pass += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      pass += "1!";
+      document.getElementById('staffFormPassword').value = pass;
+    }
+
+    async function submitWorkspaceAddStaff(e) {
+      e.preventDefault();
+      const errBox = document.getElementById('workspaceStaffError');
+      errBox.style.display = 'none';
+
+      const full_name = document.getElementById('staffFormName').value.trim();
+      const email = document.getElementById('staffFormEmail').value.trim();
+      const role = document.getElementById('staffFormRole').value;
+      const department_id = document.getElementById('staffFormDepartment').value || null;
+      const password = document.getElementById('staffFormPassword').value;
+
+      const work_channels = [];
+      if (document.getElementById('wcVoice').checked) work_channels.push('voice');
+      if (document.getElementById('wcChat').checked) work_channels.push('chat');
+      if (document.getElementById('wcWhatsapp').checked) work_channels.push('whatsapp');
+
+      const permissions = {
+        'calls.recordings': document.getElementById('permRecordings').checked,
+        'customers.export': document.getElementById('permExportCust').checked,
+        'reports.export': document.getElementById('permExportRep').checked
+      };
+
+      try {
+        const res = await fetch('/api/v1/users/', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + activeToken,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            full_name: full_name,
+            email: email,
+            role: role,
+            department_id: department_id,
+            password: password,
+            work_channels: work_channels,
+            permissions: permissions
+          })
+        });
+
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          let msg = data.detail || 'Failed to create staff member.';
+          if (typeof msg !== 'string') msg = JSON.stringify(msg);
+          errBox.textContent = msg;
+          errBox.style.display = 'block';
+          return;
+        }
+
+        closeWorkspaceAddStaffModal();
+        loadTeamStaffView();
+      } catch (err) {
+        errBox.textContent = 'Network error: ' + err.message;
+        errBox.style.display = 'block';
+      }
+    }
+
+    async function toggleWorkspaceStaffStatus(userId, currentActive) {
+      const actionName = currentActive ? 'disable' : 'enable';
+      if (!confirm('Are you sure you want to ' + actionName + ' this staff member?')) return;
+
+      try {
+        const res = await fetch('/api/v1/users/' + userId, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': 'Bearer ' + activeToken,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ is_active: !currentActive })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || 'Failed to update staff status');
+          return;
+        }
+        loadTeamStaffView();
+      } catch (err) {
+        alert('Network error: ' + err.message);
+      }
+    }
+
+    async function resetWorkspaceStaffPassword(userId, userName) {
+      const newPass = prompt('Enter new temporary password for ' + userName + ':', 'ResetPass123!');
+      if (!newPass) return;
+
+      try {
+        const res = await fetch('/api/v1/users/' + userId + '/reset-password', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + activeToken,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ new_password: newPass })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          alert(data.detail || 'Failed to reset password');
+          return;
+        }
+        alert('Password for ' + userName + ' reset successfully to: ' + newPass);
+      } catch (err) {
+        alert('Network error: ' + err.message);
+      }
+    }
+
+    // --- Knowledge Base Authoring for Org Admin ---
+    function openAddDocModal() {
+      document.getElementById('docTitle').value = '';
+      document.getElementById('docCategory').value = 'General';
+      document.getElementById('docContent').value = '';
+      document.getElementById('kbAddDocModal').style.display = 'flex';
+    }
+    function closeAddDocModal() {
+      document.getElementById('kbAddDocModal').style.display = 'none';
+    }
+    async function submitAddDoc(e) {
+      e.preventDefault();
+      const title = document.getElementById('docTitle').value.trim();
+      const category = document.getElementById('docCategory').value.trim();
+      const content = document.getElementById('docContent').value.trim();
+
+      try {
+        const res = await fetch('/api/v1/kb/documents', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + activeToken,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ title: title, category: category, content: content })
+        });
+        if (!res.ok) {
+          alert('Failed to publish article.');
+          return;
+        }
+        closeAddDocModal();
+        loadKbView();
+      } catch (err) {
+        alert('Network error: ' + err.message);
+      }
+    }
+
+    function openAddFaqModal() {
+      document.getElementById('faqQuestion').value = '';
+      document.getElementById('faqCategory').value = 'General';
+      document.getElementById('faqAnswer').value = '';
+      document.getElementById('kbAddFaqModal').style.display = 'flex';
+    }
+    function closeAddFaqModal() {
+      document.getElementById('kbAddFaqModal').style.display = 'none';
+    }
+    async function submitAddFaq(e) {
+      e.preventDefault();
+      const question = document.getElementById('faqQuestion').value.trim();
+      const category = document.getElementById('faqCategory').value.trim();
+      const answer = document.getElementById('faqAnswer').value.trim();
+
+      try {
+        const res = await fetch('/api/v1/kb/faqs', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + activeToken,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ question: question, category: category, answer: answer })
+        });
+        if (!res.ok) {
+          alert('Failed to save FAQ.');
+          return;
+        }
+        closeAddFaqModal();
+        loadKbView();
+      } catch (err) {
+        alert('Network error: ' + err.message);
+      }
+    }
+
   </script>
+
+  <!-- Modal for Org Admin Add Staff Member -->
+  <div id="workspaceAddStaffModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-box" style="max-width:540px; background:#111827; border:1px solid #374151; border-radius:12px; padding:24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px;">
+        <h3 style="font-size:16px; font-weight:700; color:#fff;">Add Staff Member</h3>
+        <button style="background:none; border:none; color:#94a3b8; font-size:22px; cursor:pointer;" onclick="closeWorkspaceAddStaffModal()">&times;</button>
+      </div>
+
+      <div id="workspaceStaffError" style="display:none; padding:10px 14px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); border-radius:8px; color:#fca5a5; font-size:12px; margin-bottom:14px; font-weight:500;"></div>
+
+      <form id="addStaffForm" onsubmit="submitWorkspaceAddStaff(event)">
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Company (Locked)</label>
+          <input type="text" id="staffFormCompany" class="input-ctrl" style="width:100%; box-sizing:border-box; background:#1e293b; color:#93c5fd; font-weight:600;" readonly>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Full Name *</label>
+            <input type="text" id="staffFormName" class="input-ctrl" style="width:100%; box-sizing:border-box;" placeholder="e.g. Alex Morgan" required>
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Work Email Address *</label>
+            <input type="email" id="staffFormEmail" class="input-ctrl" style="width:100%; box-sizing:border-box;" placeholder="alex@company.com" required>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
+          <div>
+            <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Staff Role *</label>
+            <select id="staffFormRole" class="input-ctrl" style="width:100%; box-sizing:border-box;">
+              <option value="agent">Agent (Handle calls &amp; chats)</option>
+              <option value="supervisor">Supervisor (Queue &amp; Monitor Command)</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Department *</label>
+            <select id="staffFormDepartment" class="input-ctrl" style="width:100%; box-sizing:border-box;">
+              <option value="">General Support</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Initial Password *</label>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="staffFormPassword" class="input-ctrl" style="flex:1;" placeholder="Initial password" required>
+            <button type="button" class="btn-save" style="background:#3b82f6; white-space:nowrap;" onclick="generateWorkspaceStaffPassword()">Generate</button>
+          </div>
+        </div>
+
+        <div style="margin-bottom:14px; background:#1e293b; padding:12px; border-radius:8px; border:1px solid #334155;">
+          <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:6px;">Work Channels (within Company Services)</label>
+          <div style="display:flex; gap:16px; flex-wrap:wrap;">
+            <label style="font-size:12px; color:#e2e8f0; display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="wcVoice" value="voice" checked> 📞 Voice Telephony
+            </label>
+            <label style="font-size:12px; color:#e2e8f0; display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="wcChat" value="chat" checked> 💬 Web Chat
+            </label>
+            <label style="font-size:12px; color:#e2e8f0; display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="wcWhatsapp" value="whatsapp" checked> 📱 WhatsApp
+            </label>
+          </div>
+        </div>
+
+        <div style="margin-bottom:18px; background:#1e293b; padding:12px; border-radius:8px; border:1px solid #334155;">
+          <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:6px;">3 Optional Extras (Permissions)</label>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <label style="font-size:12px; color:#e2e8f0; display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="permRecordings"> 🎙️ <code>calls.recordings</code> – Listen and review call recordings
+            </label>
+            <label style="font-size:12px; color:#e2e8f0; display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="permExportCust"> 💾 <code>customers.export</code> – Export customer contacts &amp; records
+            </label>
+            <label style="font-size:12px; color:#e2e8f0; display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <input type="checkbox" id="permExportRep"> 📊 <code>reports.export</code> – Export analytics &amp; reports CSV
+            </label>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn-save" style="background:#475569;" onclick="closeWorkspaceAddStaffModal()">Cancel</button>
+          <button type="submit" class="btn-save" style="background:#10b981; font-weight:600;">Create Staff Member</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal for Org Admin Add KB Article -->
+  <div id="kbAddDocModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-box" style="max-width:540px; background:#111827; border:1px solid #374151; border-radius:12px; padding:24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px;">
+        <h3 style="font-size:16px; font-weight:700; color:#fff;">Add Knowledge Base Article</h3>
+        <button style="background:none; border:none; color:#94a3b8; font-size:22px; cursor:pointer;" onclick="closeAddDocModal()">&times;</button>
+      </div>
+      <form onsubmit="submitAddDoc(event)">
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Title *</label>
+          <input type="text" id="docTitle" class="input-ctrl" placeholder="e.g. Refund Policy & Guidelines" required>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Category *</label>
+          <input type="text" id="docCategory" class="input-ctrl" placeholder="e.g. Policy" value="General" required>
+        </div>
+        <div style="margin-bottom:18px;">
+          <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Content *</label>
+          <textarea id="docContent" class="input-ctrl" style="min-height:120px; resize:vertical; font-family:inherit;" placeholder="Full article text or policy guidelines..." required></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn-save" style="background:#475569;" onclick="closeAddDocModal()">Cancel</button>
+          <button type="submit" class="btn-save" style="background:#10b981;">Publish Article</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal for Org Admin Add KB FAQ -->
+  <div id="kbAddFaqModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-box" style="max-width:540px; background:#111827; border:1px solid #374151; border-radius:12px; padding:24px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:16px;">
+        <h3 style="font-size:16px; font-weight:700; color:#fff;">Add Frequently Asked Question (FAQ)</h3>
+        <button style="background:none; border:none; color:#94a3b8; font-size:22px; cursor:pointer;" onclick="closeAddFaqModal()">&times;</button>
+      </div>
+      <form onsubmit="submitAddFaq(event)">
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Question *</label>
+          <input type="text" id="faqQuestion" class="input-ctrl" placeholder="e.g. How do I reschedule an appointment?" required>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Category</label>
+          <input type="text" id="faqCategory" class="input-ctrl" placeholder="e.g. Booking" value="General">
+        </div>
+        <div style="margin-bottom:18px;">
+          <label style="display:block; font-size:11px; text-transform:uppercase; color:#94a3b8; font-weight:600; margin-bottom:4px;">Answer *</label>
+          <textarea id="faqAnswer" class="input-ctrl" style="min-height:100px; resize:vertical; font-family:inherit;" placeholder="Standard resolution or response..." required></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+          <button type="button" class="btn-save" style="background:#475569;" onclick="closeAddFaqModal()">Cancel</button>
+          <button type="submit" class="btn-save" style="background:#8b5cf6;">Save FAQ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
 </body>
 </html>
 

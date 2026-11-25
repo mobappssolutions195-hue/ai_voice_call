@@ -29,6 +29,7 @@ class OrganisationBase(BaseModel):
     call_settings: Dict[str, Any] = Field(default_factory=dict)
     holidays: List[Dict[str, Any]] = Field(default_factory=list)
     billing_status: str = "good_standing"
+    setup_checklist: Dict[str, Any] = Field(default_factory=dict)
 
     @field_validator("slug")
     @classmethod
@@ -37,6 +38,17 @@ class OrganisationBase(BaseModel):
         if not re.match(r"^[a-z0-9-]+$", clean):
             raise ValueError("Slug must contain only lowercase letters, digits, and hyphens.")
         return clean
+
+    @field_validator("enabled_channels")
+    @classmethod
+    def validate_channels(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        if v is not None:
+            clean = [c for c in v if c and str(c).strip()]
+            if len(clean) == 0:
+                raise ValueError("At least one service must be enabled.")
+            if "campaigns" in clean and "voice" not in clean and "whatsapp" not in clean:
+                raise ValueError("Campaigns can be switched on only if Voice or WhatsApp is on.")
+        return v
 
 
 class OrganisationCreate(OrganisationBase):
@@ -119,6 +131,17 @@ class OrganisationOnboardRequest(BaseModel):
             raise ValueError("Slug must contain only lowercase letters, digits, and hyphens.")
         return clean
 
+    @field_validator("enabled_channels")
+    @classmethod
+    def validate_channels(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        if v is not None:
+            clean = [c for c in v if c and str(c).strip()]
+            if len(clean) == 0:
+                raise ValueError("At least one service must be enabled.")
+            if "campaigns" in clean and "voice" not in clean and "whatsapp" not in clean:
+                raise ValueError("Campaigns can be switched on only if Voice or WhatsApp is on.")
+        return v
+
     @field_validator("logo_url")
     @classmethod
     def validate_logo_url(cls, v: Optional[str]) -> Optional[str]:
@@ -138,6 +161,8 @@ class OrganisationOnboardRequest(BaseModel):
             valid_phones = [p for p in self.phone_numbers if p and str(p).strip()]
             if not valid_phones:
                 raise ValueError("Phone number is required when Voice service is enabled.")
+        if "campaigns" in channels and "voice" not in channels and "whatsapp" not in channels:
+            raise ValueError("Campaigns can be switched on only if Voice or WhatsApp is on.")
         return self
 
 
@@ -169,8 +194,12 @@ class OrganisationLimitsUpdate(BaseModel):
     @field_validator("enabled_channels")
     @classmethod
     def validate_channels(cls, v: Optional[List[str]]) -> Optional[List[str]]:
-        if v is not None and len([c for c in v if c and str(c).strip()]) == 0:
-            raise ValueError("At least one service must be enabled.")
+        if v is not None:
+            clean = [c for c in v if c and str(c).strip()]
+            if len(clean) == 0:
+                raise ValueError("At least one service must be enabled.")
+            if "campaigns" in clean and "voice" not in clean and "whatsapp" not in clean:
+                raise ValueError("Campaigns can be switched on only if Voice or WhatsApp is on.")
         return v
 
 
@@ -189,6 +218,7 @@ class OrganisationAuditLogResponse(BaseModel):
     organisation_id: str
     organisation_name: Optional[str] = None
     actor_user_id: Optional[str] = None
+    actor_email: Optional[str] = None
     action: str
     old_value: Optional[Dict[str, Any]] = None
     new_value: Optional[Dict[str, Any]] = None

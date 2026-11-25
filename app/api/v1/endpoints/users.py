@@ -49,29 +49,44 @@ def create_staff_user(
     Logs creation in OrganisationAuditLog.
     """
     target_role = user_in.role.value if hasattr(user_in.role, 'value') else str(user_in.role)
-    if current_user.role != UserRole.PLATFORM_OWNER.value:
+    if current_user.role == UserRole.PLATFORM_OWNER.value:
+        if not user_in.organisation_id and target_role != UserRole.PLATFORM_OWNER.value:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="A company (organisation_id) is required when creating staff members."
+            )
+        if target_role in [UserRole.SUPERVISOR.value, UserRole.AGENT.value]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Platform Owner creates only the company and its first org admin. Supervisors and agents must be created by the Organisation Admin."
+            )
+        if target_role == UserRole.PLATFORM_OWNER.value:
+            target_org_id = None
+        else:
+            target_org_id = user_in.organisation_id
+    else:
         if target_role not in [UserRole.SUPERVISOR.value, UserRole.AGENT.value]:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Org Admins may only create Supervisors or Agents in their own organisation."
             )
         target_org_id = current_tenant.id
-    else:
-        if target_role == UserRole.PLATFORM_OWNER.value:
-            target_org_id = None
-        else:
-            if not user_in.organisation_id:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="A company (organisation_id) is required when creating staff members."
-                )
-            target_org_id = user_in.organisation_id
 
     # Verify organisation exists if target_org_id is specified
     if target_org_id:
         org = db.query(Organisation).filter(Organisation.id == target_org_id).first()
         if not org:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Selected organisation not found.")
+
+        # Ensure assigned work_channels are within company's enabled services
+        allowed_channels = set(org.enabled_channels or ["voice", "chat", "whatsapp", "campaigns"])
+        req_channels = set(user_in.work_channels or [])
+        if not req_channels.issubset(allowed_channels):
+            invalid = list(req_channels - allowed_channels)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Cannot assign work channels not enabled for this company: {', '.join(invalid)}"
+            )
 
     user = AuthService.create_user(db, user_in, organisation_id=target_org_id)
 
@@ -125,6 +140,23 @@ def update_staff_user(
         user.is_active = user_in.is_active
     if user_in.password:
         user.hashed_password = get_password_hash(user_in.password)
+
+    if user_in.work_channels is not None:
+        if user.organisation_id:
+            org = db.query(Organisation).filter(Organisation.id == user.organisation_id).first()
+            if org:
+                allowed_channels = set(org.enabled_channels or ["voice", "chat", "whatsapp", "campaigns"])
+                req_channels = set(user_in.work_channels)
+                if not req_channels.issubset(allowed_channels):
+                    invalid = list(req_channels - allowed_channels)
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Cannot assign work channels not enabled for this company: {', '.join(invalid)}"
+                    )
+        user.work_channels = user_in.work_channels
+
+    if user_in.permissions is not None:
+        user.permissions = user_in.permissions
 
     db.commit()
     db.refresh(user)

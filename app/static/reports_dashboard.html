@@ -175,11 +175,14 @@
         <div style="display:flex; align-items:center; gap:10px;">
             <!-- Hidden badge for compatibility with legacy test selectors -->
             <span id="tenant-badge" style="display:none;"></span>
-            <!-- Tenant Switcher for Demo -->
-            <select id="tenant-select" class="date-input" style="display:none;" onchange="switchTenant(this.value)">
-                <option value="bank">Meridian Trust Bank (Admin)</option>
-                <option value="clinic">HealthFirst Medical Clinic (Admin)</option>
-            </select>
+            <!-- Tenant Switcher Dropdown for Platform Owner & Demo -->
+            <div id="companySwitcherWrap" style="display:none; align-items:center; gap:8px;">
+                <label for="tenant-select" style="font-size:12px; font-weight:600; color:var(--text-muted);">🏢 Company:</label>
+                <select id="tenant-select" class="date-input" style="background:#1e293b; color:#fff; border:1px solid #3b82f6; font-weight:600; padding:6px 12px; border-radius:6px; cursor:pointer;" onchange="switchTenant(this.value)">
+                    <option value="bank">Meridian Trust Bank (Admin)</option>
+                    <option value="clinic">HealthFirst Medical Clinic (Admin)</option>
+                </select>
+            </div>
             <a href="/reports/printable" id="printable-link" target="_blank" class="btn btn-outline" style="font-size:12px; padding:6px 12px;">🖨️ Printable Executive View</a>
         </div>
     </div>
@@ -209,6 +212,43 @@
 
     <!-- Main Content -->
     <main class="container">
+
+        <!-- Company Overview & Setup Checklist Header -->
+        <section id="company-overview-section" style="margin-bottom: 24px;">
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px;">
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; margin-bottom:16px; border-bottom:1px solid rgba(71,85,105,0.4); padding-bottom:16px;">
+                    <div>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <span style="font-size:22px;">🏢</span>
+                            <h1 id="dashboard-company-name" style="font-size:20px; font-weight:700; color:#fff; margin:0;">Company Dashboard</h1>
+                            <span id="dashboard-org-slug" style="font-size:12px; color:var(--text-muted); background:rgba(15,23,42,0.6); padding:2px 8px; border-radius:4px;"></span>
+                        </div>
+                        <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">
+                            Managed by platform owner &bull; Multi-channel enterprise workspace
+                        </div>
+                    </div>
+                    <div id="company-services-container" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+                        <!-- Services badges rendered dynamically -->
+                    </div>
+                </div>
+
+                <!-- Setup Checklist Card -->
+                <div id="setup-checklist-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span style="font-size:16px;">📋</span>
+                            <span style="font-weight:700; font-size:14px; color:#fff;">Setup checklist</span>
+                            <span id="checklist-progress-badge" style="font-size:11px; padding:2px 8px; border-radius:12px; font-weight:600; background:rgba(37,99,235,0.2); color:#60a5fa; border:1px solid rgba(37,99,235,0.4);">Loading...</span>
+                        </div>
+                        <span style="font-size:11px; color:var(--text-muted);">Saved per company &bull; Automatically ticks on completion</span>
+                    </div>
+
+                    <div id="setup-checklist-items" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+                        <!-- Checklist items rendered dynamically -->
+                    </div>
+                </div>
+            </div>
+        </section>
 
         <!-- KPI Summary Cards -->
         <div class="kpi-grid">
@@ -330,80 +370,6 @@
             </div>
         </div>
 
-        <!-- Team & Staff Management (Org Admin) -->
-        <div class="card" id="staff-management-card" style="margin-top:24px;">
-            <div class="card-header">
-                <div class="card-title">👥 Team &amp; Staff Management – <span id="staff-company-name">Company</span></div>
-                <button type="button" class="btn btn-sm" onclick="openAddStaffModal()">+ Add Staff Member</button>
-            </div>
-            <div style="overflow-x:auto;">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Staff Member</th>
-                            <th>Email Address</th>
-                            <th>Role</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="staff-tbody">
-                        <tr><td colspan="5" style="text-align:center; padding:18px;">Loading team members...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-    </main>
-
-    <!-- Modal: Add Staff Member -->
-    <div id="add-staff-modal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(4px); z-index:9999; align-items:center; justify-content:center;">
-        <div style="background:#111827; border:1px solid #1f2937; border-radius:12px; width:90%; max-width:480px; padding:24px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                <h3 style="font-size:16px; font-weight:700; color:#fff;">Add Staff Member</h3>
-                <button type="button" onclick="closeAddStaffModal()" style="background:none; border:none; color:#9ca3af; font-size:18px; cursor:pointer;">&times;</button>
-            </div>
-            <div id="staff-error" style="display:none; padding:8px 12px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); border-radius:6px; color:#fca5a5; font-size:12px; margin-bottom:12px;"></div>
-            <form onsubmit="submitAddStaff(event)">
-                <div style="margin-bottom:14px;">
-                    <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Company</label>
-                    <input type="text" id="new-staff-company" class="date-input" style="width:100%; box-sizing:border-box; background:#1e293b; color:#94a3b8;" readonly>
-                </div>
-                <div style="margin-bottom:14px;">
-                    <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Full Name *</label>
-                    <input type="text" id="new-staff-name" class="date-input" style="width:100%; box-sizing:border-box;" placeholder="e.g. Alex Morgan" required>
-                </div>
-                <div style="margin-bottom:14px;">
-                    <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Work Email Address *</label>
-                    <input type="email" id="new-staff-email" class="date-input" style="width:100%; box-sizing:border-box;" placeholder="e.g. alex@example.com" required>
-                </div>
-                <div style="margin-bottom:14px;">
-                    <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Assigned Role *</label>
-                    <select id="new-staff-role" class="date-input" style="width:100%; box-sizing:border-box;">
-                        <option value="agent">Agent (Call &amp; Chat Handling)</option>
-                        <option value="supervisor">Supervisor (Queue &amp; Monitor Command)</option>
-                    </select>
-                </div>
-                <div style="margin-bottom:18px;">
-                    <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">Initial Password *</label>
-                    <div style="display:flex; gap:8px;">
-                        <input type="text" id="new-staff-pass" class="date-input" style="flex:1; box-sizing:border-box;" placeholder="Enter or generate strong password" required>
-                        <button type="button" class="btn btn-outline" style="white-space:nowrap;" onclick="generateStaffPassword()">Generate</button>
-                    </div>
-                </div>
-                <div style="display:flex; justify-content:flex-end; gap:8px;">
-                    <button type="button" class="btn btn-outline" onclick="closeAddStaffModal()">Cancel</button>
-                    <button type="submit" class="btn">Create Staff Member</button>
-                </div>
-            </form>
-        </div>
-                    <button type="button" class="btn btn-outline" onclick="closeAddStaffModal()">Cancel</button>
-                    <button type="submit" class="btn">Create Staff Member</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
     <!-- Modal: Reset Staff Password -->
     <div id="reset-staff-modal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(4px); z-index:9999; align-items:center; justify-content:center;">
         <div style="background:#111827; border:1px solid #1f2937; border-radius:12px; width:90%; max-width:420px; padding:24px;">
@@ -440,11 +406,15 @@
                         if (sc) sc.innerText = user.organisation_name;
                     }
                     const tenantSelect = document.getElementById("tenant-select");
+                    const switcherWrap = document.getElementById("companySwitcherWrap");
                     if (tenantSelect) {
-                        if (user.role !== "platform_owner") {
-                            tenantSelect.style.display = "none";
-                        } else {
+                        if (user.role === "platform_owner") {
                             tenantSelect.style.display = "inline-block";
+                            if (switcherWrap) switcherWrap.style.display = "inline-flex";
+                            loadPlatformOwnerCompanies();
+                        } else {
+                            tenantSelect.style.display = "none";
+                            if (switcherWrap) switcherWrap.style.display = "none";
                         }
                     }
                 } catch(e) {}
@@ -457,13 +427,175 @@
                     if (nav.organisation_name) {
                         const sc = document.getElementById("staff-company-name");
                         if (sc) sc.innerText = nav.organisation_name;
+                        const dcn = document.getElementById("dashboard-company-name");
+                        if (dcn) dcn.innerText = nav.organisation_name;
                     }
+                    renderCompanyServicesBadges(nav.enabled_channels || []);
                     updateRoleLabelsForServices(nav.enabled_channels);
                 }
             }).catch(() => {});
+
+            // Fetch Setup Checklist
+            loadSetupChecklist();
         }
 
-        async function switchTenant(key) {
+        async function loadSetupChecklist() {
+            if (!currentAuthToken) return;
+            try {
+                const reqHeaders = { 'Authorization': `Bearer ${currentAuthToken}` };
+                const userObj = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+                if (userObj.role === "platform_owner" && activeSelectedOrgId) {
+                    reqHeaders["X-Organisation-ID"] = activeSelectedOrgId;
+                }
+                const res = await fetch('/api/v1/organisations/me/checklist', {
+                    headers: reqHeaders
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                renderSetupChecklist(data);
+                if (data.enabled_channels) {
+                    renderCompanyServicesBadges(data.enabled_channels);
+                }
+                if (data.organisation_name) {
+                    const dcn = document.getElementById("dashboard-company-name");
+                    if (dcn) dcn.innerText = data.organisation_name;
+                    const sc = document.getElementById("staff-company-name");
+                    if (sc) sc.innerText = data.organisation_name;
+                }
+            } catch (err) {
+                console.warn("Could not load setup checklist:", err);
+            }
+        }
+
+        function renderCompanyServicesBadges(channels) {
+            const container = document.getElementById('company-services-container');
+            if (!container) return;
+
+            const allServices = [
+                { id: 'voice', label: 'Voice', icon: '📞' },
+                { id: 'chat', label: 'Web chat', icon: '💬' },
+                { id: 'whatsapp', label: 'WhatsApp', icon: '📱' },
+                { id: 'campaigns', label: 'Campaigns', icon: '📢' }
+            ];
+
+            const activeSet = new Set(channels || []);
+            let html = '';
+
+            allServices.forEach(s => {
+                const isEnabled = activeSet.has(s.id);
+                if (isEnabled) {
+                    html += `
+                        <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#34d399; padding:5px 10px; border-radius:6px; font-size:12px; font-weight:600;" title="Managed by platform owner">
+                            <span>${s.icon}</span>
+                            <span>${s.label}</span>
+                            <span style="font-size:10px; opacity:0.85;">✓</span>
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(51,65,85,0.4); border:1px solid rgba(71,85,105,0.4); color:var(--text-muted); padding:5px 10px; border-radius:6px; font-size:12px; font-weight:500;" title="Managed by platform owner">
+                            <span>${s.icon}</span>
+                            <span>${s.label}</span>
+                            <span style="font-size:10px; opacity:0.6;">–</span>
+                        </div>
+                    `;
+                }
+            });
+
+            html += `<span style="font-size:11px; color:#94a3b8; margin-left:4px;">(Managed by platform owner)</span>`;
+            container.innerHTML = html;
+        }
+
+        function renderSetupChecklist(data) {
+            const itemsContainer = document.getElementById('setup-checklist-items');
+            const progressBadge = document.getElementById('checklist-progress-badge');
+            if (!itemsContainer) return;
+
+            const items = data.items || [];
+            const completedCount = items.filter(i => i.completed).length;
+
+            if (progressBadge) {
+                if (completedCount === items.length && items.length > 0) {
+                    progressBadge.textContent = `All steps completed (${completedCount}/${items.length})`;
+                    progressBadge.style.background = 'rgba(16,185,129,0.2)';
+                    progressBadge.style.color = '#34d399';
+                    progressBadge.style.border = '1px solid rgba(16,185,129,0.4)';
+                } else {
+                    progressBadge.textContent = `${completedCount} of ${items.length} completed`;
+                    progressBadge.style.background = 'rgba(37,99,235,0.2)';
+                    progressBadge.style.color = '#60a5fa';
+                    progressBadge.style.border = '1px solid rgba(37,99,235,0.4)';
+                }
+            }
+
+            itemsContainer.innerHTML = items.map(item => {
+                const tickIcon = item.completed
+                    ? `<span style="color:#10b981; font-weight:bold; font-size:14px; background:rgba(16,185,129,0.2); width:20px; height:20px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;">✓</span>`
+                    : `<span style="color:var(--text-muted); font-size:14px; border:1.5px solid var(--border-color); width:18px; height:18px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;">○</span>`;
+
+                const borderStyle = item.completed
+                    ? 'border:1px solid rgba(16,185,129,0.3); background:rgba(16,185,129,0.06);'
+                    : 'border:1px solid var(--border-color); background:var(--bg-card);';
+
+                return `
+                    <a href="${item.url}" style="text-decoration:none; display:flex; flex-direction:column; justify-content:space-between; padding:12px; border-radius:8px; ${borderStyle} transition:transform 0.15s ease, border-color 0.15s ease;" class="checklist-item-link" title="Open ${item.title}">
+                        <div style="display:flex; align-items:flex-start; gap:10px;">
+                            ${tickIcon}
+                            <div>
+                                <div style="font-size:13px; font-weight:600; color:${item.completed ? '#f1f5f9' : '#e2e8f0'}; text-decoration:${item.completed ? 'none' : 'none'};">
+                                    ${item.title}
+                                </div>
+                                <div style="font-size:11px; color:var(--text-muted); margin-top:3px; line-height:1.3;">
+                                    ${item.description || ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div style="margin-top:10px; display:flex; justify-content:flex-end; align-items:center; gap:4px; font-size:11px; font-weight:600; color:${item.completed ? '#10b981' : '#60a5fa'};">
+                            <span>${item.completed ? 'Completed' : 'Configure →'}</span>
+                        </div>
+                    </a>
+                `;
+            }).join('');
+        }
+
+        let activeSelectedOrgId = sessionStorage.getItem("reports_selected_org_id") || "";
+
+        async function loadPlatformOwnerCompanies() {
+            try {
+                const res = await fetch("/api/v1/organisations/", {
+                    headers: { "Authorization": "Bearer " + currentAuthToken }
+                });
+                if (!res.ok) return;
+                const orgs = await res.json();
+                const sel = document.getElementById("tenant-select");
+                if (!sel) return;
+                sel.innerHTML = "";
+                orgs.forEach(o => {
+                    const opt = document.createElement("option");
+                    opt.value = o.id;
+                    opt.textContent = o.name + " (" + o.slug + ")";
+                    sel.appendChild(opt);
+                });
+                if (!activeSelectedOrgId && orgs.length > 0) {
+                    activeSelectedOrgId = orgs[0].id;
+                }
+                if (activeSelectedOrgId) {
+                    sel.value = activeSelectedOrgId;
+                }
+                // Reload report after setting activeSelectedOrgId
+                await loadReport();
+            } catch (err) {
+                console.warn("Error loading companies for owner:", err);
+            }
+        }
+
+        async function switchTenant(selectedId) {
+            activeSelectedOrgId = selectedId;
+            sessionStorage.setItem("reports_selected_org_id", selectedId);
+            await Promise.all([loadReport(), loadSetupChecklist()]);
+        }
+
+        async function legacySwitchTenant(key) {
             // For platform owner switching
             const badge = document.getElementById("tenant-badge");
             if (badge) {
@@ -473,8 +605,8 @@
         }
 
         async function authenticateAndLoad() {
-            initUserContext();
             currentAuthToken = sessionStorage.getItem('access_token') || "";
+            await initUserContext();
             if (currentAuthToken) {
                 await loadReport();
             }
@@ -495,9 +627,12 @@
             document.getElementById("printable-link").href = `/reports/printable?${params.toString()}`;
 
             try {
-                const res = await fetch(url, {
-                    headers: { "Authorization": `Bearer ${currentAuthToken}` }
-                });
+                const reqHeaders = { "Authorization": "Bearer " + currentAuthToken };
+                const userObj = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+                if (userObj.role === "platform_owner" && activeSelectedOrgId) {
+                    reqHeaders["X-Organisation-ID"] = activeSelectedOrgId;
+                }
+                const res = await fetch(url, { headers: reqHeaders });
                 if (res.ok) {
                     reportData = await res.json();
                     renderDashboard(reportData);
@@ -508,6 +643,13 @@
         }
 
         function renderDashboard(data) {
+            if (data && data.organisation_name) {
+                const dcn = document.getElementById("dashboard-company-name");
+                if (dcn) dcn.innerText = data.organisation_name;
+                const sc = document.getElementById("staff-company-name");
+                if (sc) sc.innerText = data.organisation_name;
+            }
+
             // KPI Cards
             document.getElementById("kpi-calls").innerText = data.calls.total_calls.toLocaleString();
             document.getElementById("kpi-calls-sub").innerText = `AI Answered: ${data.calls.ai_answered} (${data.calls.ai_resolution_rate}%)`;
@@ -902,7 +1044,7 @@
                 closeAddStaffModal();
                 document.getElementById("new-staff-name").value = "";
                 document.getElementById("new-staff-email").value = "";
-                loadStaff();
+                
             } catch (err) {
                 errEl.textContent = "Error: " + err.message;
                 errEl.style.display = "block";
@@ -922,7 +1064,7 @@
                     })
                 });
                 if (res.ok) {
-                    loadStaff();
+                    
                 } else {
                     alert("Could not update staff status.");
                 }
@@ -983,53 +1125,13 @@
                 .replace(/'/g, "&#039;");
         }
 
-        async function loadStaff() {
-            try {
-                const res = await fetch("/api/v1/users/", {
-                    headers: { "Authorization": `Bearer ${currentAuthToken}` }
-                });
-                if (!res.ok) return;
-                const users = await res.json();
-                const tbody = document.getElementById("staff-tbody");
-                if (!tbody) return;
-                if (!users || !users.length) {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#9ca3af; padding:16px;">No staff members found. Click "+ Add Staff Member" to add agents.</td></tr>';
-                    return;
-                }
-                tbody.innerHTML = users.map(u => `
-                    <tr>
-                        <td><strong>${escapeHtml(u.full_name)}</strong></td>
-                        <td>${escapeHtml(u.email)}</td>
-                        <td><span style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:4px; text-transform:uppercase; background:${u.role === 'supervisor' ? 'rgba(245,158,11,0.2); color:#fcd34d;' : u.role === 'org_admin' ? 'rgba(59,130,246,0.2); color:#93c5fd;' : 'rgba(16,185,129,0.2); color:#6ee7b7;'}">${escapeHtml(u.role)}</span></td>
-                        <td><span style="color:${u.is_active ? '#34d399' : '#f87171'}; font-weight:600;">${u.is_active ? '✓ Active' : '✕ Disabled'}</span></td>
-                        <td>
-                            <div style="display:flex; gap:6px;">
-                                <button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="toggleStaffActive('${u.id}', ${u.is_active})">${u.is_active ? 'Disable' : 'Enable'}</button>
-                                <button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="openResetPasswordModal('${u.id}', '${escapeHtml(u.full_name)}')">Reset Pass</button>
-                            </div>
-                        </td>
-                    </tr>
-                `).join('');
-            } catch (e) {
-                console.error("Staff loading error:", e);
-            }
-        }
-
-        function handleHash() {
-            if (window.location.hash === "#staff") {
-                const staffCard = document.getElementById("staff-management-card");
-                if (staffCard) {
-                    staffCard.scrollIntoView({ behavior: "smooth" });
-                }
-            }
-        }
-        window.addEventListener("hashchange", handleHash);
+        
 
         window.addEventListener("DOMContentLoaded", () => {
             setPreset('30d');
             authenticateAndLoad();
-            loadStaff();
-            setTimeout(handleHash, 300);
+            
+            
         });
         window.addEventListener("resize", () => drawCharts(reportData));
     </script>

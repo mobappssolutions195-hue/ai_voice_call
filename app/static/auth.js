@@ -1,7 +1,7 @@
 /**
- * Enterprise AI Voice Platform - Shared Route Guard & RBAC Navbar
+ * Enterprise AI Voice Platform - Shared Route Guard & RBAC Navigation
  * Enforces authenticated session, role route authorization, token header injection,
- * 401 handling, and dynamic role-based top navigation.
+ * 401 handling, and dynamic left sidebar from /api/v1/me/navigation with minimalist topbar.
  */
 (function () {
   'use strict';
@@ -28,7 +28,7 @@
     },
     {
       paths: ['/reports', '/analytics', '/reports/printable', '/demo/printable-report'],
-      allowedRoles: ['platform_owner', 'org_admin']
+      allowedRoles: ['platform_owner', 'org_admin', 'supervisor']
     },
     {
       paths: ['/campaigns'],
@@ -150,9 +150,9 @@
     };
   }
 
-  // 3. Inject Universal Top Navigation Bar on DOM ready from /api/v1/me/navigation
-  async function injectNavbar() {
-    if (document.getElementById('platform-universal-nav')) return;
+  // 3. Inject Left Sidebar and Minimal Top Bar
+  async function injectNavigation() {
+    if (document.getElementById('platform-sidebar')) return;
 
     const token = sessionStorage.getItem('access_token');
     const userJson = sessionStorage.getItem('user');
@@ -180,108 +180,104 @@
     const items = (navData && navData.items) || [];
     const isDemo = navData ? navData.demo_mode : false;
 
-    // Show/hide role/tenant switcher based on DEMO_MODE
-    const roleSelectors = document.querySelectorAll('#tenantSelect, #tenant-select, #roleSelect, .tenant-select-group');
+    // Show/hide legacy selectors
+    const roleSelectors = document.querySelectorAll('#tenantSelect, #roleSelect, .tenant-select-group');
     roleSelectors.forEach(el => {
       el.style.display = isDemo ? 'inline-block' : 'none';
     });
+    const repTenantSel = document.getElementById('tenant-select');
+    if (repTenantSel) {
+      if (role === 'platform_owner') {
+        repTenantSel.style.display = 'inline-block';
+        const wrap = document.getElementById('companySwitcherWrap');
+        if (wrap) wrap.style.display = 'inline-flex';
+      } else {
+        repTenantSel.style.display = isDemo ? 'inline-block' : 'none';
+      }
+    }
 
-    // Nav CSS styles
-    if (!document.getElementById('platform-universal-nav-styles')) {
+    // Navigation Styles (Sidebar + Minimal Topbar)
+    if (!document.getElementById('platform-nav-styles')) {
       const styleEl = document.createElement('style');
-      styleEl.id = 'platform-universal-nav-styles';
+      styleEl.id = 'platform-nav-styles';
       styleEl.textContent = `
-        #platform-universal-nav {
-          position: sticky;
+        :root {
+          --platform-sidebar-width: 240px;
+          --platform-topbar-height: 52px;
+        }
+
+        body {
+          margin-left: var(--platform-sidebar-width) !important;
+          padding-top: var(--platform-topbar-height) !important;
+          box-sizing: border-box !important;
+          transition: margin-left 0.25s ease;
+        }
+
+        /* Minimal Fixed Top Bar */
+        #platform-topbar {
+          position: fixed;
           top: 0;
-          left: 0;
-          width: 100%;
-          min-height: 48px;
+          left: var(--platform-sidebar-width);
+          right: 0;
+          height: var(--platform-topbar-height);
           background: #090e1a;
           border-bottom: 1px solid #1e293b;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 6px 18px;
-          z-index: 999999;
+          padding: 0 20px;
+          z-index: 99990;
           font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
           box-sizing: border-box;
-          flex-wrap: wrap;
-          gap: 10px;
+          transition: left 0.25s ease;
         }
-        #platform-universal-nav * {
-          box-sizing: border-box;
-          font-family: inherit;
-        }
-        .univ-nav-left {
-          display: flex;
-          align-items: center;
-          gap: 14px;
-          flex-wrap: wrap;
-        }
-        .univ-nav-brand {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-size: 13px;
-          font-weight: 700;
-          color: #f8fafc;
-          text-decoration: none;
-        }
-        .univ-nav-brand-badge {
-          background: linear-gradient(135deg, #2563eb, #7c3aed);
-          padding: 2px 7px;
-          border-radius: 5px;
-          font-size: 10px;
-          font-weight: 800;
-          color: #fff;
-          letter-spacing: 0.5px;
-        }
-        .univ-nav-links {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          flex-wrap: wrap;
-        }
-        .univ-nav-link {
-          font-size: 12px;
-          font-weight: 500;
+
+        .topbar-mobile-toggle {
+          display: none;
+          background: none;
+          border: none;
           color: #94a3b8;
-          text-decoration: none;
-          padding: 5px 10px;
+          font-size: 20px;
+          cursor: pointer;
+          padding: 6px;
           border-radius: 6px;
-          transition: all 0.15s;
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
         }
-        .univ-nav-link:hover {
+        .topbar-mobile-toggle:hover {
           color: #fff;
           background: #1e293b;
         }
-        .univ-nav-link.active {
+
+        .topbar-brand-mobile {
+          display: none;
+          font-size: 13px;
+          font-weight: 700;
           color: #fff;
-          background: rgba(37, 99, 235, 0.25);
-          border: 1px solid rgba(37, 99, 235, 0.4);
-          font-weight: 600;
         }
-        .univ-nav-right {
+
+        .topbar-right-actions {
           display: flex;
           align-items: center;
           gap: 12px;
+          margin-left: auto;
         }
-        .univ-nav-org {
+
+        .topbar-org-pill {
           display: flex;
           align-items: center;
           gap: 6px;
           font-size: 12px;
           color: #94a3b8;
           background: #111827;
-          padding: 4px 10px;
+          padding: 5px 10px;
           border-radius: 6px;
           border: 1px solid #1f293d;
+          max-width: 200px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
-        .univ-nav-user {
+
+        .topbar-user-pill {
           font-size: 12px;
           font-weight: 600;
           color: #f1f5f9;
@@ -289,7 +285,8 @@
           align-items: center;
           gap: 6px;
         }
-        .univ-role-badge {
+
+        .topbar-role-badge {
           font-size: 10px;
           font-weight: 700;
           padding: 3px 8px;
@@ -297,27 +294,28 @@
           text-transform: uppercase;
           letter-spacing: 0.4px;
         }
-        .univ-role-platform_owner {
+        .topbar-role-platform_owner {
           background: rgba(139, 92, 246, 0.25);
           color: #c084fc;
           border: 1px solid rgba(139, 92, 246, 0.4);
         }
-        .univ-role-org_admin {
+        .topbar-role-org_admin {
           background: rgba(59, 130, 246, 0.25);
           color: #93c5fd;
           border: 1px solid rgba(59, 130, 246, 0.4);
         }
-        .univ-role-supervisor {
+        .topbar-role-supervisor {
           background: rgba(245, 158, 11, 0.25);
           color: #fcd34d;
           border: 1px solid rgba(245, 158, 11, 0.4);
         }
-        .univ-role-agent {
+        .topbar-role-agent {
           background: rgba(16, 185, 129, 0.25);
           color: #6ee7b7;
           border: 1px solid rgba(16, 185, 129, 0.4);
         }
-        .univ-btn-logout {
+
+        .topbar-btn-logout {
           background: rgba(239, 68, 68, 0.15);
           border: 1px solid rgba(239, 68, 68, 0.35);
           color: #fca5a5;
@@ -331,20 +329,139 @@
           gap: 4px;
           transition: all 0.15s;
         }
-        .univ-btn-logout:hover {
+        .topbar-btn-logout:hover {
           background: rgba(239, 68, 68, 0.3);
           color: #fff;
+        }
+
+        /* Left Fixed Sidebar */
+        #platform-sidebar {
+          position: fixed;
+          top: 0;
+          left: 0;
+          bottom: 0;
+          width: var(--platform-sidebar-width);
+          background: #0b1120;
+          border-right: 1px solid #1e293b;
+          display: flex;
+          flex-direction: column;
+          z-index: 99995;
+          font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+          box-sizing: border-box;
+          transition: transform 0.25s ease;
+        }
+
+        .sidebar-header {
+          height: var(--platform-topbar-height);
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 0 16px;
+          border-bottom: 1px solid #1e293b;
+          box-sizing: border-box;
+        }
+
+        .sidebar-brand-badge {
+          background: linear-gradient(135deg, #2563eb, #7c3aed);
+          padding: 3px 7px;
+          border-radius: 5px;
+          font-size: 10px;
+          font-weight: 800;
+          color: #fff;
+          letter-spacing: 0.5px;
+        }
+
+        .sidebar-brand-text {
+          font-size: 13px;
+          font-weight: 700;
+          color: #f8fafc;
+        }
+
+        .sidebar-nav-list {
+          flex: 1;
+          overflow-y: auto;
+          padding: 14px 10px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .sidebar-nav-item {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 9px 12px;
+          border-radius: 8px;
+          color: #94a3b8;
+          text-decoration: none;
+          font-size: 13px;
+          font-weight: 500;
+          transition: all 0.15s ease;
+        }
+
+        .sidebar-nav-item:hover {
+          color: #fff;
+          background: #1e293b;
+        }
+
+        .sidebar-nav-item.active {
+          color: #fff;
+          background: rgba(37, 99, 235, 0.2);
+          border: 1px solid rgba(37, 99, 235, 0.4);
+          font-weight: 600;
+        }
+
+        .sidebar-nav-icon {
+          font-size: 16px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 20px;
+        }
+
+        .sidebar-overlay {
+          display: none;
+          position: fixed;
+          top: 0; left: 0; right: 0; bottom: 0;
+          background: rgba(0, 0, 0, 0.6);
+          backdrop-filter: blur(2px);
+          z-index: 99992;
+        }
+
+        /* Mobile Collapsible rules */
+        @media (max-width: 768px) {
+          body {
+            margin-left: 0 !important;
+          }
+          #platform-topbar {
+            left: 0;
+          }
+          .topbar-mobile-toggle {
+            display: inline-flex;
+          }
+          .topbar-brand-mobile {
+            display: inline-block;
+          }
+          #platform-sidebar {
+            transform: translateX(-100%);
+          }
+          #platform-sidebar.open {
+            transform: translateX(0);
+          }
+          .sidebar-overlay.open {
+            display: block;
+          }
         }
       `;
       document.head.appendChild(styleEl);
     }
 
-    // Navbar DOM element
-    const nav = document.createElement('div');
-    nav.id = 'platform-universal-nav';
+    // Build Sidebar DOM
+    const sidebar = document.createElement('aside');
+    sidebar.id = 'platform-sidebar';
 
     const currentHash = (window.location.hash || '').replace('#', '');
-    const linksHtml = items.map(item => {
+    const navItemsHtml = items.map(item => {
       const parts = item.path.split('#');
       const itemUrl = parts[0];
       const itemHash = parts[1];
@@ -353,7 +470,9 @@
       if (itemHash) {
         if (currentPath === itemUrl) {
           if (currentHash) {
-            isActive = (currentHash === itemHash) || (currentHash === 'overview' && itemHash === 'dashboard') || (currentHash === 'health' && itemHash === 'system');
+            isActive = (currentHash === itemHash) || 
+                       (currentHash === 'overview' && itemHash === 'dashboard') ||
+                       (currentHash === 'health' && itemHash === 'system');
           } else {
             isActive = (itemHash === 'overview' || itemHash === 'dashboard');
           }
@@ -362,47 +481,150 @@
         isActive = (currentPath === itemUrl);
       }
 
-      const icon = item.icon ? `<span>${item.icon}</span>` : '';
-      return `<a href="${item.path}" class="univ-nav-link ${isActive ? 'active' : ''}">${icon}<span>${item.title}</span></a>`;
+      const icon = item.icon ? `<span class="sidebar-nav-icon">${item.icon}</span>` : '<span class="sidebar-nav-icon">📄</span>';
+      return `
+        <a href="${item.path}" class="sidebar-nav-item ${isActive ? 'active' : ''}" data-path="${item.path}">
+          ${icon}
+          <span>${item.title}</span>
+        </a>
+      `;
     }).join('');
 
-    nav.innerHTML = `
-      <div class="univ-nav-left">
-        <a href="/login" class="univ-nav-brand">
-          <span class="univ-nav-brand-badge">VOICE 2.0</span>
-          <span>Contact Center</span>
-        </a>
-        <div class="univ-nav-links">
-          ${linksHtml}
-        </div>
+    sidebar.innerHTML = `
+      <div class="sidebar-header">
+        <span class="sidebar-brand-badge">VOICE 2.0</span>
+        <span class="sidebar-brand-text">Contact Center</span>
       </div>
-      <div class="univ-nav-right">
-        <div class="univ-nav-org" title="Current Organisation">
+      <nav class="sidebar-nav-list" id="platform-sidebar-nav">
+        ${navItemsHtml}
+      </nav>
+    `;
+
+    // Overlay for mobile
+    const overlay = document.createElement('div');
+    overlay.className = 'sidebar-overlay';
+    overlay.id = 'platform-sidebar-overlay';
+    overlay.onclick = () => {
+      sidebar.classList.remove('open');
+      overlay.classList.remove('open');
+    };
+
+    // Build Topbar DOM
+    const topbar = document.createElement('header');
+    topbar.id = 'platform-topbar';
+    topbar.innerHTML = `
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button type="button" class="topbar-mobile-toggle" id="sidebar-toggle-btn" aria-label="Toggle navigation">
+          ☰
+        </button>
+        <span class="topbar-brand-mobile">Voice 2.0</span>
+      </div>
+      <div class="topbar-right-actions">
+        <div class="topbar-org-pill" title="Current Organisation: ${orgName}">
           <span>🏢</span>
-          <span style="font-weight:500;">${orgName}</span>
+          <span>${orgName}</span>
         </div>
-        <div class="univ-nav-user" title="Signed in user">
+        <div class="topbar-user-pill" title="Signed in user: ${fullName}">
           <span>👤</span>
           <span>${fullName}</span>
         </div>
-        <span class="univ-role-badge univ-role-${role}">${roleLabel}</span>
-        <button type="button" class="univ-btn-logout" onclick="window.platformLogout()" title="Sign out and return to login">
+        <span class="topbar-role-badge topbar-role-${role}">${roleLabel}</span>
+        <button type="button" class="topbar-btn-logout" onclick="window.platformLogout()" title="Sign out and return to login">
           <span>🚪</span>
           <span>Logout</span>
         </button>
       </div>
     `;
 
-    document.body.prepend(nav);
+    document.body.prepend(overlay);
+    document.body.prepend(sidebar);
+    document.body.prepend(topbar);
 
-    // Automatic supervisor view switch if role is supervisor
-    if (role === 'supervisor') {
-      setTimeout(() => {
-        if (typeof window.switchView === 'function') {
-          window.switchView('supervisor');
-        }
-      }, 250);
+    // Toggle button handler
+    const toggleBtn = document.getElementById('sidebar-toggle-btn');
+    if (toggleBtn) {
+      toggleBtn.onclick = () => {
+        const isOpen = sidebar.classList.toggle('open');
+        overlay.classList.toggle('open', isOpen);
+      };
     }
+
+    // Click handler for sidebar navigation items to handle in-page switching instantly
+    sidebar.addEventListener('click', (e) => {
+      const link = e.target.closest('.sidebar-nav-item');
+      if (!link) return;
+      const href = link.getAttribute('href') || '';
+      const dataPath = link.getAttribute('data-path') || href;
+      const [targetPage, targetHash] = dataPath.split('#');
+
+      const normCurrent = window.location.pathname.replace(/\/$/, '') || '/';
+      const normTarget = (targetPage || '').replace(/\/$/, '') || '/';
+
+      if (normCurrent === normTarget) {
+        if (targetHash) {
+          e.preventDefault();
+          window.location.hash = '#' + targetHash;
+          if (typeof window.switchView === 'function') {
+            window.switchView(targetHash);
+          } else if (typeof window.switchTab === 'function') {
+            window.switchTab(targetHash);
+          }
+          document.querySelectorAll('#platform-sidebar-nav .sidebar-nav-item').forEach(el => el.classList.remove('active'));
+          link.classList.add('active');
+        }
+      }
+    });
+
+    // Hash change handler to update active link in sidebar and trigger view switch
+    window.addEventListener('hashchange', () => {
+      const newHash = (window.location.hash || '').replace('#', '');
+      document.querySelectorAll('#platform-sidebar-nav .sidebar-nav-item').forEach(link => {
+        const p = link.getAttribute('data-path') || '';
+        const parts = p.split('#');
+        const itemHash = parts[1];
+        if (itemHash) {
+          if (newHash === itemHash || (newHash === 'overview' && itemHash === 'dashboard') || (newHash === 'health' && itemHash === 'system')) {
+            link.classList.add('active');
+          } else {
+            link.classList.remove('active');
+          }
+        }
+      });
+      if (typeof window.switchView === 'function') {
+        window.switchView(newHash);
+      } else if (typeof window.switchTab === 'function') {
+        window.switchTab(newHash);
+      }
+      // Close mobile sidebar on link click
+      sidebar.classList.remove('open');
+      overlay.classList.remove('open');
+    });
+
+    // Role-based initial view dispatch: safely dispatch as soon as switchView is ready
+    function dispatchInitialWorkspaceView() {
+      if (!window.location.pathname.startsWith('/agent-workspace')) return;
+      const initialHash = (window.location.hash || '').replace('#', '').trim();
+      let defaultView = 'workspace';
+      if (role === 'org_admin') defaultView = 'team';
+      else if (role === 'supervisor') defaultView = 'dashboard';
+      const targetView = initialHash || defaultView;
+
+      if (typeof window.switchView === 'function') {
+        window.switchView(targetView);
+      } else {
+        let attempts = 0;
+        const interval = setInterval(() => {
+          attempts++;
+          if (typeof window.switchView === 'function') {
+            clearInterval(interval);
+            window.switchView(targetView);
+          } else if (attempts > 30) {
+            clearInterval(interval);
+          }
+        }, 50);
+      }
+    }
+    dispatchInitialWorkspaceView();
   }
 
   window.platformLogout = function () {
@@ -412,9 +634,8 @@
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', injectNavbar);
+    document.addEventListener('DOMContentLoaded', injectNavigation);
   } else {
-    injectNavbar();
+    injectNavigation();
   }
 })();
-

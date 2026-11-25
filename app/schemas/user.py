@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Optional, List, Dict, Any
 from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
 from app.models.user import UserRole
@@ -9,6 +9,8 @@ class UserBase(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=255)
     role: UserRole = UserRole.AGENT
     department_id: Optional[str] = None
+    work_channels: Optional[List[str]] = Field(default_factory=list)
+    permissions: Optional[Dict[str, Any]] = Field(default_factory=dict)
 
 
 class UserCreate(UserBase):
@@ -22,6 +24,8 @@ class InviteUserRequest(BaseModel):
     role: UserRole = UserRole.AGENT
     department_id: Optional[str] = None
     organisation_id: Optional[str] = None
+    work_channels: Optional[List[str]] = Field(default_factory=list)
+    permissions: Optional[Dict[str, Any]] = Field(default_factory=dict)
     password: str = Field(default="DemoPass123!", min_length=6)
 
 
@@ -31,6 +35,8 @@ class UserUpdate(BaseModel):
     department_id: Optional[str] = None
     is_active: Optional[bool] = None
     password: Optional[str] = None
+    work_channels: Optional[List[str]] = None
+    permissions: Optional[Dict[str, Any]] = None
 
 
 class UserResponse(UserBase):

@@ -29,10 +29,14 @@ from app.models.base import Base
 from app.models.user import User, UserRole
 from app.models.organisation import Organisation, OrganisationStatus
 from app.models.department import Department
-from app.models.knowledge_base import KBWorkflowStatus, FAQItem
+from app.models.knowledge_base import KBWorkflowStatus, FAQItem, Document
+from app.models.audit import OrganisationAuditLog
+from app.models.usage import UsageEvent
+from app.models.alert import OrganisationAlert
 from app.models.ticket import Ticket, IssueCategory, TicketPriority, TicketStatus
 from app.models.call import CallSession, CallDirection, CallStatus, CallOutcome
-from app.models.campaign import ChannelType
+from app.models.campaign import Campaign, ChannelType, CampaignStatus
+from app.models.chat import ChatSession, ChatMessage, ChatSessionStatus, MessageSender
 from app.schemas.organisation import OrganisationCreate
 from app.schemas.user import UserCreate
 from app.schemas.department import DepartmentCreate
@@ -337,13 +341,380 @@ def seed_demo_calls_and_tickets(db, org, org_type: str, depts: list, users: list
         print(f" Seeded 15 realistic Ticket records for {org.name} (Mix of Resolved, Closed, Open, Assigned, Escalated).")
 
 
+def seed_company_comprehensive_data(db, org, depts, staff_list):
+    """
+    Ensure every company gets:
+    - 15+ calls (durations, statuses, transcripts)
+    - 10+ tickets (mix of Open, In Progress, Resolved)
+    - 5+ chats (with transcripts)
+    - 2 campaigns
+    - KB articles + 3 FAQs
+    - 1 Billing record
+    - Usage events
+    - Audit logs
+    - 1 Alert
+    """
+    now = datetime.now(timezone.utc)
+    channels = org.enabled_channels or ["voice", "chat", "whatsapp", "campaigns"]
+
+    # 1. Departments if empty
+    if not depts:
+        d1 = DepartmentService.create_department(db, org.id, DepartmentCreate(name="General Support", description="Standard customer inquiries"))
+        d2 = DepartmentService.create_department(db, org.id, DepartmentCreate(name="Escalations & Billing", description="Complex issues and billing"))
+        depts = [d1, d2]
+
+    # 2. Staff: Ensure org_admin, supervisor, 2 agents exist with appropriate work_channels
+    existing_users = db.query(User).filter(User.organisation_id == org.id).all()
+    user_roles = {u.role: u for u in existing_users}
+
+    prefix = org.slug.replace("-", "")[:4]
+    if UserRole.ORG_ADMIN.value not in user_roles:
+        admin_u = AuthService.create_user(
+            db,
+            UserCreate(
+                email=f"admin@{org.slug}.com",
+                password="DemoPass123!",
+                full_name=f"{org.name} Admin",
+                role=UserRole.ORG_ADMIN,
+                organisation_id=org.id,
+                department_id=depts[0].id,
+                work_channels=[c for c in ["voice", "chat", "whatsapp"] if c in channels],
+                permissions={"calls.recordings": True, "customers.export": True, "reports.export": True}
+            )
+        )
+        existing_users.append(admin_u)
+
+    if UserRole.SUPERVISOR.value not in user_roles:
+        sup_u = AuthService.create_user(
+            db,
+            UserCreate(
+                email=f"supervisor@{org.slug}.com",
+                password="SuperPass123!",
+                full_name=f"{org.name} Supervisor",
+                role=UserRole.SUPERVISOR,
+                organisation_id=org.id,
+                department_id=depts[0].id,
+                work_channels=[c for c in ["voice", "chat", "whatsapp"] if c in channels],
+                permissions={"calls.recordings": True, "reports.export": True}
+            )
+        )
+        existing_users.append(sup_u)
+
+    agents = [u for u in existing_users if u.role == UserRole.AGENT.value]
+    while len(agents) < 2:
+        idx = len(agents) + 1
+        agent_email = f"agent{idx}@{org.slug}.com"
+        # Check if amina@sunriseclinic exists
+        if org.slug == "sunrise-clinic" and idx == 1:
+            agent_email = "amina@sunriseclinic.com"
+        new_ag = AuthService.create_user(
+            db,
+            UserCreate(
+                email=agent_email,
+                password="DemoPass123!",
+                full_name=f"{org.name} Agent {idx}",
+                role=UserRole.AGENT,
+                organisation_id=org.id,
+                department_id=depts[idx % len(depts)].id,
+                work_channels=[c for c in ["voice", "chat", "whatsapp"] if c in channels],
+                permissions={"calls.recordings": True}
+            )
+        )
+        agents.append(new_ag)
+        existing_users.append(new_ag)
+
+    # Update work_channels on existing users if empty
+    for u in existing_users:
+        if not u.work_channels:
+            u.work_channels = [c for c in ["voice", "chat", "whatsapp"] if c in channels]
+        if not u.permissions:
+            if u.role == UserRole.ORG_ADMIN.value:
+                u.permissions = {"calls.recordings": True, "customers.export": True, "reports.export": True}
+            elif u.role == UserRole.SUPERVISOR.value:
+                u.permissions = {"calls.recordings": True, "reports.export": True}
+            else:
+                u.permissions = {"calls.recordings": True}
+    db.commit()
+
+    # 3. 15+ Calls
+    existing_calls = db.query(CallSession).filter(CallSession.organisation_id == org.id).count()
+    if existing_calls < 15:
+        topics = [
+            "Inquiry on standard service rates and turnaround",
+            "Customer requesting confirmation of account details",
+            "Urgent support escalation regarding service interruption",
+            "Billing breakdown question and fee clarification",
+            "Follow-up call on open support inquiry",
+            "Business hours and holiday operation check",
+            "Payment verification and invoice request",
+            "Service cancellation policy inquiry",
+            "New registration and onboarding guidance",
+            "Technical issue with customer portal login",
+            "Product warranty and maintenance query",
+            "Address update on customer file",
+            "Supervisor review requested for refund request",
+            "Inbound call resolved by AI assistant",
+            "Customer inquiry regarding privacy policy",
+            "Feedback on recent customer support experience"
+        ]
+        outcomes = [CallOutcome.AI_RESOLVED.value] * 10 + [CallOutcome.TRANSFERRED.value] * 4 + [CallOutcome.ABANDONED.value] * 2
+        for i in range(16):
+            c_time = now - timedelta(days=(i * 2) % 25, hours=i % 24, minutes=i * 7 % 60)
+            target_agent = agents[i % len(agents)] if outcomes[i] == CallOutcome.TRANSFERRED.value else None
+            call = CallSession(
+                id=str(uuid.uuid4()),
+                organisation_id=org.id,
+                call_sid=f"CA-{org.slug.upper()[:4]}-{i+1:04d}-{uuid.uuid4().hex[:6]}",
+                direction=CallDirection.INBOUND.value if i % 5 != 0 else CallDirection.OUTBOUND.value,
+                caller_number=f"+155500{i+10:04d}",
+                customer_name=f"Customer {i+1}",
+                callee_number=org.phone_numbers[0] if org.phone_numbers else "+18005550100",
+                status=CallStatus.COMPLETED.value if outcomes[i] != CallOutcome.ABANDONED.value else CallStatus.BUSY.value,
+                outcome=outcomes[i],
+                ai_handled=(outcomes[i] != CallOutcome.ABANDONED.value),
+                department_id=depts[i % len(depts)].id,
+                department_queue_name=depts[i % len(depts)].name,
+                transferred_to_agent_id=target_agent.id if target_agent else None,
+                duration_seconds=45 + (i * 15),
+                transcript_summary=f"Call regarding: {topics[i % len(topics)]}",
+                full_transcript=f"[CALLER] Hello, calling about {topics[i % len(topics)]}.\n[AI AGENT] Thank you for calling {org.name}. I would be delighted to assist you.",
+                created_at=c_time,
+                updated_at=c_time
+            )
+            db.add(call)
+
+    # 4. 10+ Tickets
+    existing_tickets = db.query(Ticket).filter(Ticket.organisation_id == org.id).count()
+    if existing_tickets < 10:
+        subjects = [
+            "Customer inquiry regarding billing invoice discrepancy",
+            "Support ticket: portal login difficulty",
+            "Urgent: priority assistance required for account update",
+            "Product inquiry: specifications and terms",
+            "Disputed service fee waiver request",
+            "Change of primary contact telephone number",
+            "Feedback submission regarding service delivery",
+            "Cancellation request review",
+            "Feature enhancement and API integration inquiry",
+            "Quarterly statement explanation request",
+            "General inquiry about available packages"
+        ]
+        statuses = [TicketStatus.RESOLVED.value, TicketStatus.OPEN.value, TicketStatus.ASSIGNED.value, TicketStatus.CLOSED.value, TicketStatus.ESCALATED.value]
+        priorities = [TicketPriority.LOW.value, TicketPriority.MEDIUM.value, TicketPriority.HIGH.value, TicketPriority.URGENT.value]
+        categories = [IssueCategory.BILLING.value, IssueCategory.TECHNICAL.value, IssueCategory.INQUIRY.value, IssueCategory.COMPLAINT.value]
+        for i in range(12):
+            t_time = now - timedelta(days=(i * 2) % 20, hours=i % 18)
+            assigned = agents[i % len(agents)]
+            ticket = Ticket(
+                id=str(uuid.uuid4()),
+                organisation_id=org.id,
+                ticket_number=f"TCK-{org.slug.upper()[:3]}-{1000 + i}",
+                customer_name=f"Customer {i+1}",
+                customer_phone=f"+155500{i+10:04d}",
+                category=categories[i % len(categories)],
+                priority=priorities[i % len(priorities)],
+                status=statuses[i % len(statuses)],
+                subject=subjects[i % len(subjects)],
+                description=f"Detailed customer ticket record for {org.name}: {subjects[i % len(subjects)]}",
+                assigned_to_id=assigned.id,
+                department_id=depts[i % len(depts)].id,
+                sla_due_date=t_time + timedelta(hours=24),
+                created_at=t_time,
+                updated_at=t_time
+            )
+            db.add(ticket)
+
+    # 5. 5+ Chats
+    existing_chats = db.query(ChatSession).filter(ChatSession.organisation_id == org.id).count()
+    if existing_chats < 5:
+        chat_channels = ["chat", "whatsapp"] if ("whatsapp" in channels and "chat" in channels) else (["whatsapp"] if "whatsapp" in channels else ["chat"])
+        for i in range(6):
+            c_time = now - timedelta(days=i % 10, hours=i * 2 % 24)
+            ch = chat_channels[i % len(chat_channels)]
+            assigned = agents[i % len(agents)]
+            session_tok = f"sess_{org.slug[:4]}_{i+1}_{uuid.uuid4().hex[:6]}"
+            chat_s = ChatSession(
+                id=str(uuid.uuid4()),
+                organisation_id=org.id,
+                session_token=session_tok,
+                customer_name=f"Chat User {i+1}",
+                customer_phone=f"+155588{i+10:04d}",
+                channel=ch,
+                status=ChatSessionStatus.CLOSED.value if i % 2 == 0 else ChatSessionStatus.ACTIVE.value,
+                department_id=depts[i % len(depts)].id,
+                assigned_agent_id=assigned.id,
+                created_at=c_time,
+                updated_at=c_time
+            )
+            db.add(chat_s)
+            db.flush()
+
+            # Chat messages
+            m1 = ChatMessage(
+                id=str(uuid.uuid4()),
+                organisation_id=org.id,
+                session_id=chat_s.id,
+                sender=MessageSender.CUSTOMER.value,
+                content=f"Hello, I have a quick question about {org.name} services.",
+                created_at=c_time
+            )
+            m2 = ChatMessage(
+                id=str(uuid.uuid4()),
+                organisation_id=org.id,
+                session_id=chat_s.id,
+                sender=MessageSender.AI.value,
+                content=f"Welcome to {org.name}! I am happy to help you today. What can I check for you?",
+                created_at=c_time + timedelta(seconds=2)
+            )
+            db.add_all([m1, m2])
+
+    # 6. 2 Campaigns
+    existing_camps = db.query(Campaign).filter(Campaign.organisation_id == org.id).count()
+    if existing_camps < 2:
+        camp1 = Campaign(
+            id=str(uuid.uuid4()),
+            organisation_id=org.id,
+            name=f"{org.name} Customer Notification Campaign",
+            channel=ChannelType.VOICE.value if "voice" in channels else ChannelType.WHATSAPP.value,
+            status=CampaignStatus.COMPLETED.value,
+            script_template=f"Hello {{name}}, this is an automated announcement from {org.name} regarding your account update.",
+            total_contacts=25,
+            completed_contacts=22,
+            opted_out_contacts=1,
+            created_at=now - timedelta(days=7),
+            updated_at=now - timedelta(days=7)
+        )
+        camp2 = Campaign(
+            id=str(uuid.uuid4()),
+            organisation_id=org.id,
+            name=f"{org.name} Service Satisfaction Survey",
+            channel=ChannelType.WHATSAPP.value if "whatsapp" in channels else ChannelType.VOICE.value,
+            status=CampaignStatus.RUNNING.value,
+            script_template=f"Hi {{name}}, {org.name} would appreciate your brief rating on recent service quality.",
+            total_contacts=50,
+            completed_contacts=41,
+            opted_out_contacts=2,
+            created_at=now - timedelta(days=2),
+            updated_at=now - timedelta(days=1)
+        )
+        db.add_all([camp1, camp2])
+
+    # 7. KB Articles & 3 Starter FAQs
+    existing_faqs = db.query(FAQItem).filter(FAQItem.organisation_id == org.id).count()
+    if existing_faqs < 3:
+        faqs_data = [
+            (f"What are the standard business hours for {org.name}?", f"{org.name} is open Monday through Friday from 9:00 AM to 6:00 PM. Automated digital assistance is available 24/7."),
+            (f"How can I contact customer support at {org.name}?", f"You can reach our team via telephone, live web chat on our portal, or through our verified WhatsApp channel."),
+            (f"What should I do in case of an urgent inquiry?", f"For urgent requests, please contact our priority line or select the urgent priority flag in your support ticket.")
+        ]
+        for q, a in faqs_data:
+            faq = FAQItem(
+                id=str(uuid.uuid4()),
+                organisation_id=org.id,
+                question=q,
+                answer=a,
+                category="General",
+                status=KBWorkflowStatus.PUBLISHED.value,
+                created_at=now,
+                updated_at=now
+            )
+            db.add(faq)
+
+    existing_docs = db.query(Document).filter(Document.organisation_id == org.id).count()
+    if existing_docs < 2:
+        doc1 = Document(
+            id=str(uuid.uuid4()),
+            organisation_id=org.id,
+            title=f"{org.name} Standard Operating Guidelines",
+            category="Policies",
+            content=f"Official operational guidelines and customer interaction procedures for {org.name}.",
+            created_at=now - timedelta(days=5),
+            updated_at=now - timedelta(days=5)
+        )
+        doc2 = Document(
+            id=str(uuid.uuid4()),
+            organisation_id=org.id,
+            title=f"{org.name} SLA & Escalation Policy",
+            category="Support",
+            content="Urgent tickets must be addressed within 2 hours. High priority cases within 4 hours. Standard tickets within 24 hours.",
+            created_at=now - timedelta(days=4),
+            updated_at=now - timedelta(days=4)
+        )
+        db.add_all([doc1, doc2])
+
+    # 8. Billing Record
+    existing_bill = db.query(BillingRecord).filter(BillingRecord.organisation_id == org.id).count()
+    if existing_bill < 1:
+        bill = BillingRecord(
+            organisation_id=org.id,
+            invoice_number=f"INV-{org.slug.upper()[:4]}-202611-0001",
+            billing_period="2026-11",
+            ai_minutes_consumed=1250,
+            ai_minutes_quota=org.ai_minutes_quota or 5000,
+            calls_processed=120,
+            tickets_logged=15,
+            chat_sessions=45,
+            base_fee=299.0,
+            overage_fee=0.0,
+            total_amount=299.0,
+            currency="USD",
+            payment_status=PaymentStatus.PAID.value,
+            due_date=now + timedelta(days=15),
+            paid_at=now
+        )
+        db.add(bill)
+
+    # 9. Usage Events
+    existing_usage = db.query(UsageEvent).filter(UsageEvent.organisation_id == org.id).count()
+    if existing_usage < 5:
+        for i in range(5):
+            u_ev = UsageEvent(
+                id=str(uuid.uuid4()),
+                organisation_id=org.id,
+                channel=channels[i % len(channels)],
+                quantity=10.0 + (i * 5),
+                unit="minutes" if channels[i % len(channels)] == "voice" else "messages",
+                reference_id=f"ref_{org.slug[:4]}_{i+1}"
+            )
+            db.add(u_ev)
+
+    # 10. Audit Logs
+    existing_audit = db.query(OrganisationAuditLog).filter(OrganisationAuditLog.organisation_id == org.id).count()
+    if existing_audit < 3:
+        for i, act in enumerate(["organisation_created", "settings_updated", "staff_created"]):
+            log = OrganisationAuditLog(
+                id=str(uuid.uuid4()),
+                organisation_id=org.id,
+                action=act,
+                actor_user_id=existing_users[0].id if existing_users else None,
+                new_value={"status": "success", "event_index": i, "actor_email": existing_users[0].email if existing_users else "admin@callcentre.platform"}
+            )
+            db.add(log)
+
+    # 11. 1 Alert
+    existing_alert = db.query(OrganisationAlert).filter(OrganisationAlert.organisation_id == org.id).count()
+    if existing_alert < 1:
+        alert = OrganisationAlert(
+            id=str(uuid.uuid4()),
+            organisation_id=org.id,
+            channel=channels[0],
+            threshold_percent=80,
+            current_usage=820.0,
+            limit_value=1000.0,
+            message=f"{org.name} reached 82% of monthly {channels[0]} allocation.",
+            is_dismissed=False
+        )
+        db.add(alert)
+
+    db.commit()
+
+
 def seed_demo_organisations(db):
     """
-    Seed two demo organisations when DEMO_MODE=true:
-    1. Sunrise Clinic: slug sunrise-clinic, enabled_channels ["voice"], limits calls 10, AI minutes 2000,
-       admin priya@sunriseclinic.com, agent amina@sunriseclinic.com.
-    2. QuickCart Store: slug quickcart-store, enabled_channels ["chat","whatsapp"], limits chat 3000, calls 1,
-       admin rohan@quickcart.com.
+    Seed demo organisations when DEMO_MODE=true:
+    1. Sunrise Clinic (voice-only)
+    2. QuickCart Store (chat+whatsapp)
+    Ensures comprehensive data: 15+ calls, 10+ tickets, 5+ chats, 2 campaigns, KB + FAQs, billing, usage, audit, alert.
     """
     # 1. Sunrise Clinic
     sunrise = db.query(Organisation).filter(Organisation.slug == "sunrise-clinic").first()
@@ -384,7 +755,9 @@ def seed_demo_organisations(db):
                 full_name="Priya Sharma",
                 role=UserRole.ORG_ADMIN,
                 organisation_id=sunrise.id,
-                department_id=dept_sunrise.id
+                department_id=dept_sunrise.id,
+                work_channels=["voice"],
+                permissions={"calls.recordings": True, "customers.export": True, "reports.export": True}
             )
         )
         AuthService.create_user(
@@ -395,15 +768,14 @@ def seed_demo_organisations(db):
                 full_name="Amina Khan",
                 role=UserRole.AGENT,
                 organisation_id=sunrise.id,
-                department_id=dept_sunrise.id
+                department_id=dept_sunrise.id,
+                work_channels=["voice"],
+                permissions={"calls.recordings": True}
             )
         )
-        print(" Seeded Sunrise Clinic (slug: sunrise-clinic, voice-only).")
-    else:
-        sunrise.enabled_channels = ["voice"]
-        sunrise.max_concurrent_calls = 10
-        sunrise.ai_minutes_quota = 2000
-        db.commit()
+    depts_s = db.query(Department).filter(Department.organisation_id == sunrise.id).all()
+    seed_company_comprehensive_data(db, sunrise, depts_s, [])
+    print(" Seeded Sunrise Clinic (slug: sunrise-clinic, voice-only).")
 
     # 2. QuickCart Store
     quickcart = db.query(Organisation).filter(Organisation.slug == "quickcart-store").first()
@@ -444,15 +816,14 @@ def seed_demo_organisations(db):
                 full_name="Rohan Verma",
                 role=UserRole.ORG_ADMIN,
                 organisation_id=quickcart.id,
-                department_id=dept_qc.id
+                department_id=dept_qc.id,
+                work_channels=["chat", "whatsapp"],
+                permissions={"calls.recordings": True, "customers.export": True, "reports.export": True}
             )
         )
-        print(" Seeded QuickCart Store (slug: quickcart-store, chat+whatsapp only).")
-    else:
-        quickcart.enabled_channels = ["chat", "whatsapp"]
-        quickcart.monthly_chat_messages_limit = 3000
-        quickcart.max_concurrent_calls = 1
-        db.commit()
+    depts_q = db.query(Department).filter(Department.organisation_id == quickcart.id).all()
+    seed_company_comprehensive_data(db, quickcart, depts_q, [])
+    print(" Seeded QuickCart Store (slug: quickcart-store, chat+whatsapp only).")
 
 
 def run_seed():
@@ -474,13 +845,15 @@ def run_seed():
             if bank:
                 depts_b = db.query(Department).filter(Department.organisation_id == bank.id).all()
                 users_b = db.query(User).filter(User.organisation_id == bank.id).all()
-                ensure_opening_hours_faq(db, bank, "bank")
+                ensure_core_faqs(db, bank, "bank")
                 seed_demo_calls_and_tickets(db, bank, "bank", depts_b, users_b)
+                seed_company_comprehensive_data(db, bank, depts_b, users_b)
             if clinic:
                 depts_c = db.query(Department).filter(Department.organisation_id == clinic.id).all()
                 users_c = db.query(User).filter(User.organisation_id == clinic.id).all()
-                ensure_opening_hours_faq(db, clinic, "clinic")
+                ensure_core_faqs(db, clinic, "clinic")
                 seed_demo_calls_and_tickets(db, clinic, "clinic", depts_c, users_c)
+                seed_company_comprehensive_data(db, clinic, depts_c, users_c)
             if is_demo:
                 seed_demo_organisations(db)
             db.commit()
@@ -546,7 +919,9 @@ def run_seed():
                 full_name="Evelyn Carter (VP Operations)",
                 role=UserRole.ORG_ADMIN,
                 organisation_id=bank.id,
-                department_id=dept_bank_care.id
+                department_id=dept_bank_care.id,
+                work_channels=["voice", "chat", "whatsapp"],
+                permissions={"calls.recordings": True, "customers.export": True, "reports.export": True}
             )
         )
         supervisor_b = AuthService.create_user(
@@ -557,7 +932,9 @@ def run_seed():
                 full_name="Marcus Reed (Contact Centre Supervisor)",
                 role=UserRole.SUPERVISOR,
                 organisation_id=bank.id,
-                department_id=dept_bank_care.id
+                department_id=dept_bank_care.id,
+                work_channels=["voice", "chat", "whatsapp"],
+                permissions={"calls.recordings": True, "reports.export": True}
             )
         )
         agent_b1 = AuthService.create_user(
@@ -568,7 +945,9 @@ def run_seed():
                 full_name="John Miller (Account Specialist)",
                 role=UserRole.AGENT,
                 organisation_id=bank.id,
-                department_id=dept_bank_care.id
+                department_id=dept_bank_care.id,
+                work_channels=["voice", "chat", "whatsapp"],
+                permissions={"calls.recordings": True}
             )
         )
         agent_b2 = AuthService.create_user(
@@ -579,7 +958,9 @@ def run_seed():
                 full_name="Lisa Zhang (Fraud Analyst)",
                 role=UserRole.AGENT,
                 organisation_id=bank.id,
-                department_id=dept_bank_fraud.id
+                department_id=dept_bank_fraud.id,
+                work_channels=["voice", "chat", "whatsapp"],
+                permissions={"calls.recordings": True}
             )
         )
 
@@ -763,7 +1144,9 @@ def run_seed():
                 full_name="Dr. Elena Vance (Medical Director)",
                 role=UserRole.ORG_ADMIN,
                 organisation_id=clinic.id,
-                department_id=dept_clinic_triage.id
+                department_id=dept_clinic_triage.id,
+                work_channels=["voice", "chat", "whatsapp"],
+                permissions={"calls.recordings": True, "customers.export": True, "reports.export": True}
             )
         )
         supervisor_c = AuthService.create_user(
@@ -774,7 +1157,9 @@ def run_seed():
                 full_name="Nurse David Ross (Clinical Supervisor)",
                 role=UserRole.SUPERVISOR,
                 organisation_id=clinic.id,
-                department_id=dept_clinic_triage.id
+                department_id=dept_clinic_triage.id,
+                work_channels=["voice", "chat", "whatsapp"],
+                permissions={"calls.recordings": True, "reports.export": True}
             )
         )
         agent_c1 = AuthService.create_user(
@@ -785,7 +1170,9 @@ def run_seed():
                 full_name="Sarah Jenkins (Patient Care Coordinator)",
                 role=UserRole.AGENT,
                 organisation_id=clinic.id,
-                department_id=dept_clinic_records.id
+                department_id=dept_clinic_records.id,
+                work_channels=["voice", "chat", "whatsapp"],
+                permissions={"calls.recordings": True}
             )
         )
         agent_c2 = AuthService.create_user(
@@ -796,7 +1183,9 @@ def run_seed():
                 full_name="David Kim (Front Desk Specialist)",
                 role=UserRole.AGENT,
                 organisation_id=clinic.id,
-                department_id=dept_clinic_records.id
+                department_id=dept_clinic_records.id,
+                work_channels=["voice", "chat", "whatsapp"],
+                permissions={"calls.recordings": True}
             )
         )
 
@@ -983,17 +1372,29 @@ def run_seed():
         print(" SEEDING COMPLETE! Multi-Tenant Demo Data Ready:")
         print(" Platform Owner: owner@callcentre.platform / OwnerPass123!")
         print(" ------------------------------------------------------")
-        print(" Meridian Trust Bank:")
+        print(" Meridian Trust Bank (slug: meridian-bank, Enterprise All Channels):")
         print("   - Admin:      admin@meridianbank.com / AdminPass123!")
         print("   - Supervisor: supervisor@meridianbank.com / SuperPass123!")
         print("   - Agent 1:    agent.john@meridianbank.com / AgentPass123! (Customer Care)")
         print("   - Agent 2:    agent.lisa@meridianbank.com / AgentPass123! (Fraud & Security)")
         print(" ------------------------------------------------------")
-        print(" HealthFirst Medical Clinic:")
+        print(" HealthFirst Medical Clinic (slug: healthfirst-clinic, Healthcare All Channels):")
         print("   - Admin:      admin@healthfirst.com / AdminPass123!")
         print("   - Supervisor: supervisor@healthfirst.com / SuperPass123!")
         print("   - Agent 1:    agent.sarah@healthfirst.com / AgentPass123! (Appointments)")
         print("   - Agent 2:    agent.david@healthfirst.com / AgentPass123! (Front Desk)")
+        print(" ------------------------------------------------------")
+        print(" Sunrise Clinic (slug: sunrise-clinic, Voice-only):")
+        print("   - Admin:      priya@sunriseclinic.com / DemoPass123!")
+        print("   - Supervisor: supervisor@sunrise-clinic.com / SuperPass123!")
+        print("   - Agent 1:    amina@sunriseclinic.com / DemoPass123!")
+        print("   - Agent 2:    agent2@sunrise-clinic.com / DemoPass123!")
+        print(" ------------------------------------------------------")
+        print(" QuickCart Store (slug: quickcart-store, Chat + WhatsApp):")
+        print("   - Admin:      rohan@quickcart.com / DemoPass123!")
+        print("   - Supervisor: supervisor@quickcart-store.com / SuperPass123!")
+        print("   - Agent 1:    agent1@quickcart-store.com / DemoPass123!")
+        print("   - Agent 2:    agent2@quickcart-store.com / DemoPass123!")
         print("=======================================================")
 
     finally:

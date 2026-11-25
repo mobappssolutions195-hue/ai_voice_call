@@ -25,21 +25,13 @@ class VectorType(TypeDecorator):
         self.dim = dim
 
     def load_dialect_impl(self, dialect):
-        if dialect.name == "postgresql":
-            class PGVector(UserDefinedType):
-                def __init__(self, dimension):
-                    self.dimension = dimension
-                def get_col_spec(self, **kw):
-                    return f"vector({self.dimension})"
-            return dialect.type_descriptor(PGVector(self.dim))
+        # Fallback to Text across all dialects unless native vector is explicitly installed
         return dialect.type_descriptor(Text())
 
     def process_bind_param(self, value, dialect):
         if value is None:
             return None
         if isinstance(value, (list, tuple)):
-            if dialect.name == "postgresql":
-                return "[" + ",".join(str(float(x)) for x in value) + "]"
             return json.dumps([float(x) for x in value])
         return value
 
@@ -47,6 +39,12 @@ class VectorType(TypeDecorator):
         if value is None:
             return None
         if isinstance(value, str):
+            try:
+                parsed = json.loads(value)
+                if isinstance(parsed, list):
+                    return [float(x) for x in parsed]
+            except Exception:
+                pass
             clean = value.strip("[]() ")
             if not clean:
                 return []

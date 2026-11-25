@@ -20,16 +20,27 @@ class AuthService:
 
     @staticmethod
     def create_user(db: Session, user_in: UserCreate, organisation_id: Optional[str] = None) -> User:
+        norm_email = user_in.email.lower().strip()
+        existing = db.query(User).filter(User.email == norm_email).first()
+        if existing:
+            from fastapi import HTTPException, status
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"User with email '{norm_email}' already exists. Please choose a different work email address."
+            )
+
         org_id = organisation_id if organisation_id is not None else user_in.organisation_id
         user = User(
             id=str(uuid.uuid4()),
-            email=user_in.email.lower().strip(),
+            email=norm_email,
             hashed_password=get_password_hash(user_in.password),
             full_name=user_in.full_name,
             role=user_in.role.value if isinstance(user_in.role, UserRole) else user_in.role,
             is_active=True,
             organisation_id=org_id,
-            department_id=user_in.department_id
+            department_id=user_in.department_id,
+            work_channels=getattr(user_in, "work_channels", []) or [],
+            permissions=getattr(user_in, "permissions", {}) or {}
         )
         db.add(user)
         db.commit()

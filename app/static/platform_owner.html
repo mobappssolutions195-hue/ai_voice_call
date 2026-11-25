@@ -375,7 +375,6 @@
                         <select id="staff-company-filter" class="form-input" style="width:220px;" onchange="loadStaffList()">
                             <option value="">All Companies</option>
                         </select>
-                        <button class="btn btn-sm" onclick="openAddStaffModal()">+ Add Staff Member</button>
                     </div>
                 </div>
                 <div style="overflow-x:auto;">
@@ -769,7 +768,7 @@
                         <input type="checkbox" id="wiz-srv-campaigns" checked onchange="syncServiceLimitsVisibility()" style="width:18px; height:18px; accent-color:#7c3aed;">
                         <div>
                             <div style="font-weight:600; font-size:13px; color:#fff;">📢 Outbound Campaigns</div>
-                            <div style="font-size:11px; color:#9ca3af;">Automated calls & SMS blasts</div>
+                            <div style="font-size:11px; color:#9ca3af;">Automated AI calls and WhatsApp templates</div>
                         </div>
                     </label>
                 </div>
@@ -860,61 +859,7 @@
             </div>
         </div>
     </div>
-
-    <!-- Add Staff Member Modal (Platform Owner) -->
-    <div class="modal-overlay" id="add-staff-modal">
-        <div class="modal-box" style="max-width: 500px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-                <div class="modal-title" style="margin-bottom:0;" id="staff-modal-title">Add Staff Member</div>
-                <button type="button" onclick="closeAddStaffModal()" style="background:transparent; border:none; color:#9ca3af; font-size:18px; cursor:pointer;">&times;</button>
-            </div>
-            <div id="staff-modal-error" style="display:none; padding:10px 14px; background:rgba(239,68,68,0.15); border:1px solid rgba(239,68,68,0.4); border-radius:8px; color:#fca5a5; font-size:13px; margin-bottom:14px;"></div>
-            
-            <div class="form-group">
-                <label class="form-label">Assign to Company *</label>
-                <select class="form-input" id="staff-modal-org" required>
-                    <option value="" disabled selected>-- Select Company (Required) --</option>
-                </select>
-                <div style="font-size:11px; color:#9ca3af; margin-top:4px;">A company must be explicitly selected; cannot be left blank.</div>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label">Full Name *</label>
-                <input type="text" class="form-input" id="staff-modal-name" placeholder="e.g. Jane Doe">
-            </div>
-
-            <div class="form-group">
-                <label class="form-label">Work Email Address *</label>
-                <input type="email" class="form-input" id="staff-modal-email" placeholder="e.g. j.doe@company.com">
-            </div>
-
-            <div class="form-group">
-                <label class="form-label">Staff Role *</label>
-                <select class="form-input" id="staff-modal-role">
-                    <option value="agent">Agent (Handle calls &amp; chats)</option>
-                    <option value="supervisor">Supervisor (Queue monitor &amp; transfers)</option>
-                    <option value="org_admin">Organisation Admin</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label">Temporary Password *</label>
-                <div style="display:flex; gap:8px;">
-                    <input type="text" class="form-input" id="staff-modal-password" placeholder="Temporary password" style="flex:1;">
-                    <button type="button" class="btn btn-outline" onclick="generateStaffPassword()">Generate</button>
-                </div>
-            </div>
-
-            <div class="modal-actions">
-                <button type="button" class="btn btn-outline" onclick="closeAddStaffModal()">Cancel</button>
-                <button type="button" class="btn" id="btn-save-staff" onclick="submitStaffModal()">Create Staff Member</button>
-            </div>
-        </div>
-    </div>
-        </div>
-    </div>
-
-    <script>
+<script>
         let platformToken = "";
         let currentOrgs = [];
 
@@ -992,9 +937,27 @@
             setTimeout(handleHashChange, 150);
         });
 
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
         async function loadAuditLogs() {
             const tbody = document.getElementById("audit-table-body");
-            if (!tbody || !platformToken) return;
+            if (!tbody) return;
+            if (!platformToken) {
+                platformToken = sessionStorage.getItem("access_token") || "";
+            }
+            if (!platformToken) {
+                // If token not yet set, wait a moment and retry
+                setTimeout(loadAuditLogs, 250);
+                return;
+            }
             try {
                 const res = await fetch("/api/v1/admin/audit-logs", {
                     headers: { "Authorization": `Bearer ${platformToken}` }
@@ -1012,16 +975,19 @@
                         return `
                             <tr>
                                 <td style="white-space:nowrap; font-size:12px; color:var(--text-muted);">${dateStr}</td>
-                                <td><strong>${orgName}</strong></td>
-                                <td><span class="badge" style="background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); font-size:11px;">${l.action}</span></td>
-                                <td style="font-size:12px;">${l.actor_email || 'System'}</td>
+                                <td><strong>${escapeHtml(orgName)}</strong></td>
+                                <td><span class="badge" style="background:rgba(56,189,248,0.15); color:#38bdf8; border:1px solid rgba(56,189,248,0.3); font-size:11px;">${escapeHtml(l.action)}</span></td>
+                                <td style="font-size:12px;">${escapeHtml(l.actor_email || 'System')}</td>
                                 <td><code style="font-size:11px; background:#1e293b; padding:2px 6px; border-radius:4px; max-width:320px; display:inline-block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(detailsStr)}">${escapeHtml(detailsStr)}</code></td>
                             </tr>
                         `;
                     }).join('');
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#f87171; padding:20px;">Failed to load audit logs (HTTP ${res.status}).</td></tr>`;
                 }
             } catch(e) {
                 console.error("Failed to load audit logs", e);
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#f87171; padding:20px;">Error loading audit logs: ${escapeHtml(e.message)}</td></tr>`;
             }
         }
 
@@ -1121,8 +1087,9 @@
                         <td>${org.total_calls} calls</td>
                         <td>${billBadge}</td>
                         <td>
-                            <div style="display:flex; gap:6px;">
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
                                 <a href="/platform/organisations/${org.id}" class="btn btn-sm btn-outline" style="text-decoration:none;">Details Page</a>
+                                <button class="btn btn-sm btn-outline" onclick="copyOrgLoginLink('${org.slug}', this)">Copy login link</button>
                                 <button class="btn btn-sm btn-outline" onclick="openServicesModal('${org.id}')">Edit Services</button>
                             </div>
                         </td>
@@ -1148,8 +1115,9 @@
                         <td>${org.max_concurrent_calls} calls</td>
                         <td>${org.user_count} staff users</td>
                         <td>
-                            <div style="display:flex; gap:6px;">
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
                                 <a href="/platform/organisations/${org.id}" class="btn btn-sm btn-outline" style="text-decoration:none;">Details Page</a>
+                                <button class="btn btn-sm btn-outline" onclick="copyOrgLoginLink('${org.slug}', this)">Copy login link</button>
                                 <button class="btn btn-sm btn-outline" onclick="openServicesModal('${org.id}')">Edit Services</button>
                                 ${toggleBtn}
                             </div>
@@ -1406,9 +1374,32 @@
         }
 
         function toggleServiceInputs() {
-            const hasVoice = document.getElementById("svc-voice").checked;
-            const hasChat = document.getElementById("svc-chat").checked;
-            const hasWa = document.getElementById("svc-whatsapp").checked;
+            const voiceEl = document.getElementById("svc-voice");
+            const chatEl = document.getElementById("svc-chat");
+            const waEl = document.getElementById("svc-whatsapp");
+            const campEl = document.getElementById("svc-campaigns");
+
+            const hasVoice = voiceEl ? voiceEl.checked : false;
+            const hasChat = chatEl ? chatEl.checked : false;
+            const hasWa = waEl ? waEl.checked : false;
+
+            // Campaigns can be switched on only if Voice or WhatsApp is on
+            if (campEl) {
+                if (!hasVoice && !hasWa) {
+                    campEl.checked = false;
+                    campEl.disabled = true;
+                    if (campEl.parentElement) {
+                        campEl.parentElement.style.opacity = "0.5";
+                        campEl.parentElement.title = "Campaigns require Voice or WhatsApp to be enabled";
+                    }
+                } else {
+                    campEl.disabled = false;
+                    if (campEl.parentElement) {
+                        campEl.parentElement.style.opacity = "1";
+                        campEl.parentElement.removeAttribute("title");
+                    }
+                }
+            }
 
             document.getElementById("row-limit-calls").style.display = hasVoice ? "block" : "none";
             document.getElementById("row-limit-minutes").style.display = hasVoice ? "block" : "none";
@@ -1578,10 +1569,34 @@
         }
 
         function syncServiceLimitsVisibility() {
-            const voiceChecked = document.getElementById("wiz-srv-voice").checked;
-            const chatChecked = document.getElementById("wiz-srv-chat").checked;
-            const waChecked = document.getElementById("wiz-srv-whatsapp").checked;
-            const campChecked = document.getElementById("wiz-srv-campaigns").checked;
+            const voiceEl = document.getElementById("wiz-srv-voice");
+            const chatEl = document.getElementById("wiz-srv-chat");
+            const waEl = document.getElementById("wiz-srv-whatsapp");
+            const campEl = document.getElementById("wiz-srv-campaigns");
+
+            const voiceChecked = voiceEl ? voiceEl.checked : false;
+            const chatChecked = chatEl ? chatEl.checked : false;
+            const waChecked = waEl ? waEl.checked : false;
+
+            // Campaigns can be switched on only if Voice or WhatsApp is on
+            if (campEl) {
+                if (!voiceChecked && !waChecked) {
+                    campEl.checked = false;
+                    campEl.disabled = true;
+                    if (campEl.parentElement) {
+                        campEl.parentElement.style.opacity = "0.5";
+                        campEl.parentElement.title = "Campaigns require Voice or WhatsApp to be enabled";
+                    }
+                } else {
+                    campEl.disabled = false;
+                    if (campEl.parentElement) {
+                        campEl.parentElement.style.opacity = "1";
+                        campEl.parentElement.removeAttribute("title");
+                    }
+                }
+            }
+
+            const campChecked = campEl ? campEl.checked : false;
 
             const voiceRow = document.getElementById("wiz-limit-voice-row");
             const chatRow = document.getElementById("wiz-limit-chat-row");
@@ -1871,115 +1886,7 @@
             }
         }
 
-        function openAddStaffModal(preselectedOrgId) {
-            const modal = document.getElementById("add-staff-modal");
-            document.getElementById("staff-modal-error").style.display = "none";
-            document.getElementById("staff-modal-name").value = "";
-            document.getElementById("staff-modal-email").value = "";
-            document.getElementById("staff-modal-password").value = "";
-            
-            const orgSelect = document.getElementById("staff-modal-org");
-            if (preselectedOrgId) {
-                orgSelect.value = preselectedOrgId;
-                orgSelect.disabled = true;
-            } else {
-                orgSelect.value = "";
-                orgSelect.disabled = false;
-            }
-            modal.style.display = "flex";
-        }
-
-        function closeAddStaffModal() {
-            document.getElementById("add-staff-modal").style.display = "none";
-        }
-
-        function generateStaffPassword() {
-            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%";
-            let pass = "Staff";
-            for (let i = 0; i < 8; i++) {
-                pass += chars.charAt(Math.floor(Math.random() * chars.length));
-            }
-            pass += "1!";
-            document.getElementById("staff-modal-password").value = pass;
-        }
-
-        async function submitStaffModal() {
-            const err = document.getElementById("staff-modal-error");
-            err.style.display = "none";
-
-            const orgId = document.getElementById("staff-modal-org").value;
-            const name = document.getElementById("staff-modal-name").value.trim();
-            const email = document.getElementById("staff-modal-email").value.trim();
-            const role = document.getElementById("staff-modal-role").value;
-            const password = document.getElementById("staff-modal-password").value;
-
-            if (!orgId) {
-                err.textContent = "A company must be explicitly selected.";
-                err.style.display = "block";
-                return;
-            }
-            if (!name || !email || !password) {
-                err.textContent = "Please fill in all fields (Name, Email, Password).";
-                err.style.display = "block";
-                return;
-            }
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailRegex.test(email)) {
-                err.textContent = "Please enter a valid email address (e.g. name@company.com).";
-                err.style.display = "block";
-                return;
-            }
-            if (password.length < 6) {
-                err.textContent = "Temporary password must be at least 6 characters long.";
-                err.style.display = "block";
-                return;
-            }
-
-            try {
-                const res = await fetch("/api/v1/users/", {
-                    method: "POST",
-                    headers: {
-                        "Authorization": `Bearer ${platformToken}`,
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        full_name: name,
-                        email: email,
-                        role: role,
-                        password: password,
-                        organisation_id: orgId
-                    })
-                });
-
-                if (!res.ok) {
-                    let detail = "Failed to create staff member.";
-                    try {
-                        const d = await res.json();
-                        if (Array.isArray(d.detail)) {
-                            detail = d.detail.map(item => {
-                                const f = item.loc && item.loc.length > 0 ? item.loc[item.loc.length - 1] : "";
-                                const fn = f ? f.charAt(0).toUpperCase() + f.slice(1).replace(/_/g, " ") + ": " : "";
-                                return `${fn}${item.msg || JSON.stringify(item)}`;
-                            }).join(" • ");
-                        } else if (typeof d.detail === "string") {
-                            detail = d.detail;
-                        } else if (typeof d.detail === "object") {
-                            detail = JSON.stringify(d.detail);
-                        }
-                    } catch (_) {}
-                    err.textContent = detail;
-                    err.style.display = "block";
-                    return;
-                }
-
-                closeAddStaffModal();
-                loadStaffList();
-                loadAllData();
-            } catch (e) {
-                err.textContent = "Error: " + e.message;
-                err.style.display = "block";
-            }
-        }
+        
 
         async function toggleStaffStatus(userId, currentActive) {
             const action = currentActive ? "disable" : "enable";
@@ -2031,15 +1938,37 @@
             const input = document.getElementById("wiz-login-url-display");
             input.select();
             input.setSelectionRange(0, 99999);
+            const btn = document.getElementById("btn-copy-url");
             navigator.clipboard.writeText(input.value).then(() => {
-                const btn = document.getElementById("btn-copy-url");
-                btn.textContent = "✓ Copied!";
-                setTimeout(() => { btn.textContent = "📋 Copy"; }, 2500);
+                if (btn) btn.textContent = "✓ Copied!";
+                setTimeout(() => { if (btn) btn.textContent = "📋 Copy"; }, 2500);
             }).catch(() => {
                 document.execCommand("copy");
-                const btn = document.getElementById("btn-copy-url");
-                btn.textContent = "✓ Copied!";
-                setTimeout(() => { btn.textContent = "📋 Copy"; }, 2500);
+                if (btn) btn.textContent = "✓ Copied!";
+                setTimeout(() => { if (btn) btn.textContent = "📋 Copy"; }, 2500);
+            });
+        }
+
+        function copyOrgLoginLink(slug, btnElement) {
+            const fullUrl = `${window.location.origin}/c/${slug}/login`;
+            navigator.clipboard.writeText(fullUrl).then(() => {
+                if (btnElement) {
+                    const orig = btnElement.textContent;
+                    btnElement.textContent = "✓ Copied!";
+                    setTimeout(() => { btnElement.textContent = orig; }, 2000);
+                }
+            }).catch(() => {
+                const temp = document.createElement("input");
+                temp.value = fullUrl;
+                document.body.appendChild(temp);
+                temp.select();
+                document.execCommand("copy");
+                document.body.removeChild(temp);
+                if (btnElement) {
+                    const orig = btnElement.textContent;
+                    btnElement.textContent = "✓ Copied!";
+                    setTimeout(() => { btnElement.textContent = orig; }, 2000);
+                }
             });
         }
 

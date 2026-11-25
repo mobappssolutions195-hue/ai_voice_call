@@ -76,37 +76,43 @@ def get_user_navigation(
             NavigationItem(title="Audit Log", path="/platform-owner#audit", icon="📜"),
         ]
     elif role == UserRole.ORG_ADMIN.value:
+        # org_admin: Dashboard, Team & Staff, Knowledge Base, Tickets, Voice Calls*, Chat & WhatsApp*, Campaigns*, Reports, Settings
         items = [
             NavigationItem(title="Dashboard", path="/reports", icon="📊"),
-            NavigationItem(title="Settings", path="/agent-workspace#settings", icon="⚙️"),
+            NavigationItem(title="Team & Staff", path="/agent-workspace#team", icon="👥"),
             NavigationItem(title="Knowledge Base", path="/agent-workspace#kb", icon="📚"),
-            NavigationItem(title="Tickets", path="/agent-workspace", icon="🎫"),
+            NavigationItem(title="Tickets", path="/agent-workspace#tickets", icon="🎫"),
         ]
         if "voice" in channels:
-            items.append(NavigationItem(title="Voice", path="/demo/call", icon="📞", service_required="voice"))
+            items.append(NavigationItem(title="Voice Calls", path="/agent-workspace#voice-calls", icon="📞", service_required="voice"))
         if "chat" in channels or "whatsapp" in channels:
             items.append(NavigationItem(title="Chat & WhatsApp", path="/agent-workspace#chat", icon="💬", service_required="chat"))
         if "campaigns" in channels:
             items.append(NavigationItem(title="Campaigns", path="/campaigns", icon="📢", service_required="campaigns"))
         items.append(NavigationItem(title="Reports", path="/reports", icon="📈"))
-        items.append(NavigationItem(title="Team & Staff", path="/reports#staff", icon="👥"))
+        items.append(NavigationItem(title="Settings", path="/agent-workspace#settings", icon="⚙️"))
+
     elif role == UserRole.SUPERVISOR.value:
+        # supervisor: Dashboard, Live Calls*, Chat & WhatsApp*, Tickets, Team Status, Reports
         items = [
-            NavigationItem(title="Supervisor Dashboard", path="/agent-workspace", icon="📊"),
-            NavigationItem(title="Tickets", path="/agent-workspace#tickets", icon="🎫"),
+            NavigationItem(title="Dashboard", path="/agent-workspace#dashboard", icon="📊"),
         ]
         if "voice" in channels:
-            items.append(NavigationItem(title="Voice monitor", path="/agent-workspace#voice-monitor", icon="🎧", service_required="voice"))
+            items.append(NavigationItem(title="Live Calls", path="/agent-workspace#voice-monitor", icon="📞", service_required="voice"))
         if "chat" in channels or "whatsapp" in channels:
-            items.append(NavigationItem(title="Chat monitor", path="/agent-workspace#chat-monitor", icon="💬", service_required="chat"))
+            items.append(NavigationItem(title="Chat & WhatsApp", path="/agent-workspace#chat-monitor", icon="💬", service_required="chat"))
+        items.append(NavigationItem(title="Tickets", path="/agent-workspace#tickets", icon="🎫"))
+        items.append(NavigationItem(title="Team Status", path="/agent-workspace#status", icon="👥"))
         items.append(NavigationItem(title="Reports", path="/reports", icon="📈"))
+
     elif role == UserRole.AGENT.value:
-        if "voice" in channels:
-            items.append(NavigationItem(title="Agent Desk and Voice Softphone", path="/agent-workspace", icon="🎧", service_required="voice"))
-        if "chat" in channels or "whatsapp" in channels:
-            items.append(NavigationItem(title="Chat & WhatsApp Inbox", path="/agent-workspace#chat", icon="💬", service_required="chat"))
-        items.append(NavigationItem(title="My Tickets", path="/agent-workspace#my-tickets", icon="🎫"))
-        items.append(NavigationItem(title="My Status", path="/agent-workspace#status", icon="🟢"))
+        # agent: My Workspace, My Tickets, Knowledge Base (read-only), My Performance (*hide if company lacks that service)
+        items = [
+            NavigationItem(title="My Workspace", path="/agent-workspace#workspace", icon="🎧"),
+            NavigationItem(title="My Tickets", path="/agent-workspace#my-tickets", icon="🎫"),
+            NavigationItem(title="Knowledge Base (read-only)", path="/agent-workspace#kb", icon="📚"),
+            NavigationItem(title="My Performance", path="/agent-workspace#performance", icon="📈"),
+        ]
 
     return NavigationResponse(
         role=role,

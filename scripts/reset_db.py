@@ -49,7 +49,7 @@ def main():
     print(f"Target Database: {safe_url}")
     print(f"Environment:     {app_env}")
     print("WARNING: This will DROP ALL TABLES, TYPES, and DATA in the database.")
-    print("Schema will be re-created from scratch via Alembic migrations (001 -> 005).")
+    print("Schema will be re-created from scratch via Alembic migrations (001 -> 007).")
     print("-------------------------------------------------------")
 
     if not args.yes:
@@ -80,7 +80,7 @@ def main():
             print(" SQLite tables and alembic_version dropped.")
 
     # 4. Run Alembic upgrade head
-    print("\n[2/4] Running Alembic migrations (001 -> 005)...")
+    print("\n[2/4] Running Alembic migrations (001 -> 007)...")
     res = subprocess.run(["alembic", "upgrade", "head"], capture_output=True, text=True)
     if res.returncode != 0:
         print(res.stderr, file=sys.stderr)
