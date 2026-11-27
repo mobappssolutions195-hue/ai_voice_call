@@ -29,7 +29,7 @@ services:
     volumes:
       - .:/app
     environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/callcentre_db
+      - DATABASE_URL=postgresql+psycopg2://postgres:postgres@db:5432/callcentre_db
       - SECRET_KEY=demo_super_secret_jwt_key_change_in_production_2026_xyz
       - LLM_ADAPTER=mock
       - TELEPHONY_ADAPTER=mock

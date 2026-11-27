@@ -1,9 +1,11 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, status, Query, UploadFile, File, Form
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_tenant, get_current_user, RequireRole
 from app.models.user import User, UserRole
+from app.services.audit_service import OrganisationAuditService
 from app.schemas.knowledge_base import (
     KBCategoryCreate,
     KBCategoryResponse,
@@ -13,6 +15,7 @@ from app.schemas.knowledge_base import (
     DocumentResponse,
     DocumentVersionResponse,
     FAQItemCreate,
+    FAQItemUpdate,
     FAQWorkflowUpdate,
     FAQItemResponse,
     KBSearchRequest,
@@ -200,7 +203,73 @@ def transition_faq_workflow(
 ):
     """Transition FAQ workflow. When published, it is embedded for vector retrieval."""
     faq = KnowledgeBaseService.transition_faq_workflow(db, current_tenant.id, faq_id, workflow_update)
+    action_name = "knowledge.published" if faq.is_published else "knowledge.unpublished"
+    OrganisationAuditService.log_action(
+        db=db,
+        organisation_id=current_tenant.id,
+        action=action_name,
+        actor_user_id=current_user.id,
+        new_value={"entity": "KnowledgeItem", "question": faq.question, "status": faq.status},
+    )
     return FAQItemResponse.model_validate(faq)
+
+
+@router.patch("/faqs/{faq_id}", response_model=FAQItemResponse)
+def update_faq_item(
+    faq_id: str,
+    faq_update: FAQItemUpdate,
+    current_tenant = Depends(get_current_tenant),
+    current_user: User = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
+    db: Session = Depends(get_db),
+):
+    """Edit FAQ question/answer/category."""
+    faq = KnowledgeBaseService.update_faq(db, current_tenant.id, faq_id, faq_update)
+    OrganisationAuditService.log_action(
+        db=db,
+        organisation_id=current_tenant.id,
+        action="knowledge.updated",
+        actor_user_id=current_user.id,
+        new_value={"entity": "KnowledgeItem", "question": faq.question, "version": faq.version},
+    )
+    return FAQItemResponse.model_validate(faq)
+
+
+@router.delete("/faqs/{faq_id}")
+def delete_faq_item(
+    faq_id: str,
+    current_tenant = Depends(get_current_tenant),
+    current_user: User = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
+    db: Session = Depends(get_db),
+):
+    """Delete an FAQ item."""
+    q_title = KnowledgeBaseService.delete_faq(db, current_tenant.id, faq_id)
+    OrganisationAuditService.log_action(
+        db=db,
+        organisation_id=current_tenant.id,
+        action="knowledge.deleted",
+        actor_user_id=current_user.id,
+        new_value={"entity": "KnowledgeItem", "question": q_title},
+    )
+    return {"status": "deleted", "id": faq_id}
+
+
+@router.delete("/documents/{doc_id}")
+def delete_document_item(
+    doc_id: str,
+    current_tenant = Depends(get_current_tenant),
+    current_user: User = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
+    db: Session = Depends(get_db),
+):
+    """Delete a KB document."""
+    d_title = KnowledgeBaseService.delete_document(db, current_tenant.id, doc_id)
+    OrganisationAuditService.log_action(
+        db=db,
+        organisation_id=current_tenant.id,
+        action="knowledge.document_deleted",
+        actor_user_id=current_user.id,
+        new_value={"entity": "Document", "title": d_title},
+    )
+    return {"status": "deleted", "id": doc_id}
 
 
 # ==================== Vector Retrieval ====================
@@ -240,3 +309,55 @@ def list_unanswered_questions(
     """
     items = KnowledgeBaseService.list_unanswered_questions(db, current_tenant.id)
     return [UnansweredQuestionResponse.model_validate(i) for i in items]
+
+
+class AnswerUnansweredRequest(BaseModel):
+    answer: str = Field(..., min_length=2)
+    category: str = "General"
+    publish: bool = True
+
+
+@router.post("/unanswered/{uq_id}/answer")
+def answer_unanswered_question(
+    uq_id: str,
+    payload: AnswerUnansweredRequest,
+    current_tenant = Depends(get_current_tenant),
+    current_user: User = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
+    db: Session = Depends(get_db),
+):
+    """Convert an unanswered question into a Knowledge Base FAQ item."""
+    uq, faq = KnowledgeBaseService.answer_unanswered(
+        db=db,
+        organisation_id=current_tenant.id,
+        uq_id=uq_id,
+        answer=payload.answer,
+        category=payload.category,
+        publish=payload.publish,
+    )
+    OrganisationAuditService.log_action(
+        db=db,
+        organisation_id=current_tenant.id,
+        action="unanswered.resolved",
+        actor_user_id=current_user.id,
+        new_value={"entity": "UnansweredQuestion", "question": uq.question, "faq_id": faq.id},
+    )
+    return {"status": uq.status, "faq_id": faq.id}
+
+
+@router.post("/unanswered/{uq_id}/dismiss")
+def dismiss_unanswered_question(
+    uq_id: str,
+    current_tenant = Depends(get_current_tenant),
+    current_user: User = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
+    db: Session = Depends(get_db),
+):
+    """Dismiss an unanswered question without publishing an FAQ."""
+    uq = KnowledgeBaseService.dismiss_unanswered(db, current_tenant.id, uq_id)
+    OrganisationAuditService.log_action(
+        db=db,
+        organisation_id=current_tenant.id,
+        action="unanswered.dismissed",
+        actor_user_id=current_user.id,
+        new_value={"entity": "UnansweredQuestion", "question": uq.question},
+    )
+    return {"status": uq.status, "id": uq.id}

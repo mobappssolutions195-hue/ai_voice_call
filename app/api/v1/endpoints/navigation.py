@@ -16,9 +16,15 @@ router = APIRouter()
 class NavigationItem(BaseModel):
     title: str
     path: str
+    group: Optional[str] = None
     icon: Optional[str] = None
     badge: Optional[str] = None
     service_required: Optional[str] = None
+
+
+class NavigationGroup(BaseModel):
+    label: str
+    items: List[NavigationItem]
 
 
 class NavigationResponse(BaseModel):
@@ -31,6 +37,7 @@ class NavigationResponse(BaseModel):
     organisation_name: str
     enabled_channels: List[str]
     items: List[NavigationItem]
+    groups: List[NavigationGroup] = []
     demo_mode: bool
 
 
@@ -64,55 +71,64 @@ def get_user_navigation(
     is_demo = os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes") or getattr(settings, "DEMO_MODE", False)
 
     items: List[NavigationItem] = []
+    groups: List[NavigationGroup] = []
 
     if role == UserRole.PLATFORM_OWNER.value:
         items = [
-            NavigationItem(title="Dashboard", path="/platform-owner#overview", icon="📊"),
-            NavigationItem(title="Organisations", path="/platform-owner#organisations", icon="🏢"),
-            NavigationItem(title="All Staff", path="/platform-owner#staff", icon="👥"),
-            NavigationItem(title="Usage & Billing", path="/platform-owner#billing", icon="💳"),
-            NavigationItem(title="Reports", path="/reports", icon="📈"),
-            NavigationItem(title="System Health", path="/platform-owner#system", icon="🖥️"),
-            NavigationItem(title="Audit Log", path="/platform-owner#audit", icon="📜"),
+            NavigationItem(title="Dashboard", path="/platform-owner#overview", group="PLATFORM", icon="📊"),
+            NavigationItem(title="Organisations", path="/platform-owner#organisations", group="PLATFORM", icon="🏢"),
+            NavigationItem(title="All Staff", path="/platform-owner#staff", group="PLATFORM", icon="👥"),
+            NavigationItem(title="Usage & Billing", path="/platform-owner#billing", group="PLATFORM", icon="💳"),
+            NavigationItem(title="Reports", path="/reports", group="PLATFORM", icon="📈"),
+            NavigationItem(title="System Health", path="/platform-owner#system", group="PLATFORM", icon="🖥️"),
+            NavigationItem(title="Audit Log", path="/platform-owner#audit", group="PLATFORM", icon="📜"),
         ]
     elif role == UserRole.ORG_ADMIN.value:
-        # org_admin: Dashboard, Team & Staff, Knowledge Base, Tickets, Voice Calls*, Chat & WhatsApp*, Campaigns*, Reports, Settings
         items = [
-            NavigationItem(title="Dashboard", path="/reports", icon="📊"),
-            NavigationItem(title="Team & Staff", path="/agent-workspace#team", icon="👥"),
-            NavigationItem(title="Knowledge Base", path="/agent-workspace#kb", icon="📚"),
-            NavigationItem(title="Tickets", path="/agent-workspace#tickets", icon="🎫"),
+            NavigationItem(title="Dashboard", path="/dashboard", group="OVERVIEW", icon="dashboard"),
+            NavigationItem(title="Reports", path="/reports", group="OVERVIEW", icon="reports"),
+            NavigationItem(title="Queue monitor", path="/queues", group="OVERVIEW", icon="queues"),
+            NavigationItem(title="Tickets", path="/tickets", group="SUPPORT", icon="tickets"),
+            NavigationItem(title="Customers", path="/customers", group="SUPPORT", icon="customers"),
+            NavigationItem(title="Call history", path="/calls", group="SUPPORT", icon="calls"),
+            NavigationItem(title="Web chatbot", path="/chat", group="CHANNELS", icon="chat"),
+            NavigationItem(title="Web widget", path="/widget", group="CHANNELS", icon="widget"),
+            NavigationItem(title="WhatsApp", path="/whatsapp", group="CHANNELS", icon="whatsapp"),
+            NavigationItem(title="Templates & consent", path="/templates", group="CHANNELS", icon="templates"),
+            NavigationItem(title="Campaigns", path="/campaigns", group="CHANNELS", icon="campaigns"),
+            NavigationItem(title="Knowledge base", path="/knowledge", group="CONFIGURE", icon="knowledge"),
+            NavigationItem(title="Call routing", path="/routing", group="CONFIGURE", icon="routing"),
+            NavigationItem(title="AI behaviour", path="/ai-behaviour", group="CONFIGURE", icon="ai"),
+            NavigationItem(title="Team", path="/team", group="CONFIGURE", icon="team"),
+            NavigationItem(title="Audit log", path="/audit", group="CONFIGURE", icon="audit"),
         ]
-        if "voice" in channels:
-            items.append(NavigationItem(title="Voice Calls", path="/agent-workspace#voice-calls", icon="📞", service_required="voice"))
-        if "chat" in channels or "whatsapp" in channels:
-            items.append(NavigationItem(title="Chat & WhatsApp", path="/agent-workspace#chat", icon="💬", service_required="chat"))
-        if "campaigns" in channels:
-            items.append(NavigationItem(title="Campaigns", path="/campaigns", icon="📢", service_required="campaigns"))
-        items.append(NavigationItem(title="Reports", path="/reports", icon="📈"))
-        items.append(NavigationItem(title="Settings", path="/agent-workspace#settings", icon="⚙️"))
-
     elif role == UserRole.SUPERVISOR.value:
-        # supervisor: Dashboard, Live Calls*, Chat & WhatsApp*, Tickets, Team Status, Reports
         items = [
-            NavigationItem(title="Dashboard", path="/agent-workspace#dashboard", icon="📊"),
+            NavigationItem(title="Queue monitor", path="/queues", group="LIVE", icon="queues"),
+            NavigationItem(title="Dashboard", path="/dashboard", group="LIVE", icon="dashboard"),
+            NavigationItem(title="Tickets", path="/tickets", group="RECORDS", icon="tickets"),
+            NavigationItem(title="Customers", path="/customers", group="RECORDS", icon="customers"),
+            NavigationItem(title="Call history", path="/calls", group="RECORDS", icon="calls"),
+            NavigationItem(title="Reports", path="/reports", group="RECORDS", icon="reports"),
         ]
-        if "voice" in channels:
-            items.append(NavigationItem(title="Live Calls", path="/agent-workspace#voice-monitor", icon="📞", service_required="voice"))
-        if "chat" in channels or "whatsapp" in channels:
-            items.append(NavigationItem(title="Chat & WhatsApp", path="/agent-workspace#chat-monitor", icon="💬", service_required="chat"))
-        items.append(NavigationItem(title="Tickets", path="/agent-workspace#tickets", icon="🎫"))
-        items.append(NavigationItem(title="Team Status", path="/agent-workspace#status", icon="👥"))
-        items.append(NavigationItem(title="Reports", path="/reports", icon="📈"))
-
     elif role == UserRole.AGENT.value:
-        # agent: My Workspace, My Tickets, Knowledge Base (read-only), My Performance (*hide if company lacks that service)
         items = [
-            NavigationItem(title="My Workspace", path="/agent-workspace#workspace", icon="🎧"),
-            NavigationItem(title="My Tickets", path="/agent-workspace#my-tickets", icon="🎫"),
-            NavigationItem(title="Knowledge Base (read-only)", path="/agent-workspace#kb", icon="📚"),
-            NavigationItem(title="My Performance", path="/agent-workspace#performance", icon="📈"),
+            NavigationItem(title="Softphone", path="/softphone", group="WORKSPACE", icon="softphone"),
+            NavigationItem(title="WhatsApp inbox", path="/whatsapp", group="WORKSPACE", icon="whatsapp"),
+            NavigationItem(title="Tickets", path="/tickets", group="RECORDS", icon="tickets"),
+            NavigationItem(title="Customers", path="/customers", group="RECORDS", icon="customers"),
         ]
+
+    group_map = {}
+    group_order = []
+    for item in items:
+        lbl = item.group or "MENU"
+        if lbl not in group_map:
+            group_map[lbl] = []
+            group_order.append(lbl)
+        group_map[lbl].append(item)
+
+    groups = [NavigationGroup(label=lbl, items=group_map[lbl]) for lbl in group_order]
 
     return NavigationResponse(
         role=role,
@@ -124,5 +140,6 @@ def get_user_navigation(
         organisation_name=org_name,
         enabled_channels=channels,
         items=items,
+        groups=groups,
         demo_mode=is_demo
     )

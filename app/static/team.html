@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Team · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+  <style>
+    .team-avatar {
+      width: 32px; height: 32px; border-radius: 999px;
+      background: var(--card-elevated); border: 1px solid var(--border);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; color: var(--foreground); flex-shrink: 0;
+    }
+    .perm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .perm-card { background: var(--card-elevated); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    @media (max-width: 900px) { .perm-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Team</h1>
+        <p class="helix-page-sub">Roles decide what each person can see; privileged roles require two-factor authentication</p>
+      </div>
+      <button type="button" class="helix-btn-primary" id="addMemberBtn">+ Add member</button>
+    </div>
+
+    <div class="helix-table-wrap" style="margin-bottom:20px;">
+      <table class="helix-table">
+        <thead>
+          <tr>
+            <th>Member</th>
+            <th>Role</th>
+            <th>Availability</th>
+            <th>Open tickets</th>
+            <th>2FA</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="teamRows">
+          <tr><td colspan="6" class="helix-empty">Loading team…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="helix-card">
+      <h2 class="helix-section-title">Role permissions</h2>
+      <div class="perm-grid">
+        <div class="perm-card">
+          <div style="margin-bottom:8px;"><span class="helix-badge info">ORG ADMIN</span></div>
+          <div style="font-size:13px;color:var(--muted-foreground);line-height:1.5;">Full control of this organisation: knowledge, routing, AI behaviour, campaigns, team, audit.</div>
+        </div>
+        <div class="perm-card">
+          <div style="margin-bottom:8px;"><span class="helix-badge warning">SUPERVISOR</span></div>
+          <div style="font-size:13px;color:var(--muted-foreground);line-height:1.5;">Queue monitor, every ticket, call history and reports. No configuration changes.</div>
+        </div>
+        <div class="perm-card">
+          <div style="margin-bottom:8px;"><span class="helix-badge success">AGENT</span></div>
+          <div style="font-size:13px;color:var(--muted-foreground);line-height:1.5;">Softphone, WhatsApp inbox, tickets and customers. No reports or settings.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="helix-modal-backdrop" id="memberModal">
+    <div class="helix-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 class="display-title" style="margin:0;font-size:26px;" id="memberModalTitle">Add member</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeMemberModal()">Close</button>
+      </div>
+      <div id="memberError" style="display:none;color:var(--status-danger);font-size:12px;margin-bottom:10px;"></div>
+      <form id="memberForm">
+        <input type="hidden" id="mEditId" />
+        <div class="helix-form-group"><label class="helix-form-label">Name</label><input class="helix-input" id="mName" required style="width:100%;" /></div>
+        <div class="helix-form-group"><label class="helix-form-label">Email</label><input class="helix-input" type="email" id="mEmail" required style="width:100%;" /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="helix-form-group" id="mRoleWrap">
+            <label class="helix-form-label">Role</label>
+            <select class="helix-select" id="mRole" style="width:100%;">
+              <option value="agent">Agent</option>
+              <option value="supervisor">Supervisor</option>
+            </select>
+          </div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">Availability</label>
+            <select class="helix-select" id="mAvail" style="width:100%;">
+              <option value="available">available</option>
+              <option value="offline">offline</option>
+              <option value="busy">busy</option>
+              <option value="wrap_up">wrap_up</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="helix-form-group"><label class="helix-form-label">Title</label><input class="helix-input" id="mTitle" placeholder="Patient support agent" style="width:100%;" /></div>
+          <div class="helix-form-group"><label class="helix-form-label">Department</label><select class="helix-select" id="mDept" style="width:100%;"><option value="">Unassigned</option></select></div>
+        </div>
+        <div class="helix-form-group" id="mPassWrap">
+          <label class="helix-form-label">Password</label>
+          <input class="helix-input" type="password" id="mPassword" value="DemoPass123!" minlength="6" style="width:100%;" />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 16px;cursor:pointer;">
+          <input type="checkbox" id="mRequire2FA" /> Require two-factor auth
+        </label>
+        <button type="submit" class="helix-btn-primary" style="width:100%;" id="memberSubmitBtn">Add member</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function initials(name) {
+      return String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
+    }
+    let members = [];
+    let depts = [];
+
+    async function loadTeam() {
+      const [uRes, dRes] = await Promise.all([
+        fetch('/api/v1/users/'),
+        fetch('/api/v1/departments/'),
+      ]);
+      if (dRes.ok) {
+        depts = await dRes.json();
+        document.getElementById('mDept').innerHTML = '<option value="">Unassigned</option>' +
+          depts.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
+      }
+      if (!uRes.ok) return;
+      members = await uRes.json();
+      const tbody = document.getElementById('teamRows');
+      tbody.innerHTML = members.map(u => {
+        const roleCls = u.role === 'org_admin' ? 'info' : (u.role === 'supervisor' ? 'warning' : 'success');
+        const roleTxt = u.role === 'org_admin' ? 'ORG ADMIN' : String(u.role).toUpperCase();
+        const req2fa = u.role === 'org_admin' || u.role === 'supervisor' || !!(u.permissions && u.permissions.require_2fa);
+        const statuses = ['available', 'offline', 'busy', 'wrap_up', 'on_call'];
+        const curSt = u.presence_status || 'available';
+        return `
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="team-avatar">${esc(initials(u.full_name))}</span>
+                <div>
+                  <div style="font-weight:600;">${esc(u.full_name)}</div>
+                  <div style="font-size:12px;color:var(--muted-foreground);">${esc(u.email)}</div>
+                </div>
+              </div>
+            </td>
+            <td><span class="helix-badge ${roleCls}">${esc(roleTxt)}</span></td>
+            <td>
+              <select class="helix-select" style="padding:5px 10px;font-size:12px;" onchange="changeAvailability('${esc(u.id)}', this.value)">
+                ${statuses.map(s => `<option value="${s}" ${s === curSt ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </td>
+            <td>${u.open_tickets || 0}</td>
+            <td><span style="color:${req2fa ? 'var(--status-success)' : 'var(--muted-foreground)'};font-size:12px;">${req2fa ? '&#9737; required' : 'optional'}</span></td>
+            <td><button type="button" class="helix-btn-ghost" style="padding:5px 10px;font-size:12px;" onclick="openEditMember('${esc(u.id)}')">Edit</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function changeAvailability(userId, val) {
+      await fetch(`/api/v1/users/${userId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ presence_status: val }),
+      });
+      loadTeam();
+    }
+
+    function closeMemberModal() { document.getElementById('memberModal').classList.remove('open'); }
+    function openEditMember(id) {
+      const u = members.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('mEditId').value = u.id;
+      document.getElementById('memberModalTitle').textContent = 'Edit member';
+      document.getElementById('memberSubmitBtn').textContent = 'Save member';
+      document.getElementById('mName').value = u.full_name;
+      document.getElementById('mEmail').value = u.email;
+      document.getElementById('mEmail').disabled = true;
+      document.getElementById('mRoleWrap').style.display = u.role === 'org_admin' ? 'none' : '';
+      if (u.role !== 'org_admin') document.getElementById('mRole').value = u.role;
+      document.getElementById('mAvail').value = u.presence_status || 'available';
+      document.getElementById('mTitle').value = (u.permissions && u.permissions.title) || '';
+      document.getElementById('mDept').value = u.department_id || '';
+      document.getElementById('mRequire2FA').checked = u.role === 'org_admin' || u.role === 'supervisor' || !!(u.permissions && u.permissions.require_2fa);
+      document.getElementById('mPassWrap').style.display = 'none';
+      document.getElementById('memberError').style.display = 'none';
+      document.getElementById('memberModal').classList.add('open');
+    }
+
+    document.getElementById('addMemberBtn').addEventListener('click', () => {
+      document.getElementById('mEditId').value = '';
+      document.getElementById('memberModalTitle').textContent = 'Add member';
+      document.getElementById('memberSubmitBtn').textContent = 'Add member';
+      document.getElementById('memberForm').reset();
+      document.getElementById('mEmail').disabled = false;
+      document.getElementById('mRoleWrap').style.display = '';
+      document.getElementById('mPassWrap').style.display = '';
+      document.getElementById('mPassword').value = 'DemoPass123!';
+      document.getElementById('memberError').style.display = 'none';
+      document.getElementById('memberModal').classList.add('open');
+    });
+
+    document.getElementById('memberForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('mEditId').value;
+      const errEl = document.getElementById('memberError');
+      errEl.style.display = 'none';
+      const perms = {
+        title: document.getElementById('mTitle').value.trim(),
+        require_2fa: document.getElementById('mRequire2FA').checked,
+      };
+      let res;
+      if (editId) {
+        const body = {
+          full_name: document.getElementById('mName').value.trim(),
+          presence_status: document.getElementById('mAvail').value,
+          department_id: document.getElementById('mDept').value || null,
+          permissions: perms,
+        };
+        if (document.getElementById('mRoleWrap').style.display !== 'none') {
+          body.role = document.getElementById('mRole').value;
+        }
+        res = await fetch(`/api/v1/users/${editId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      } else {
+        res = await fetch('/api/v1/users/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            full_name: document.getElementById('mName').value.trim(),
+            email: document.getElementById('mEmail').value.trim(),
+            role: document.getElementById('mRole').value,
+            presence_status: document.getElementById('mAvail').value,
+            department_id: document.getElementById('mDept').value || null,
+            work_channels: ['voice', 'chat', 'whatsapp'],
+            permissions: perms,
+            password: document.getElementById('mPassword').value || 'DemoPass123!',
+          }),
+        });
+      }
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        errEl.textContent = d.detail || 'Could not save member';
+        errEl.style.display = 'block';
+        return;
+      }
+      closeMemberModal();
+      loadTeam();
+    });
+
+    loadTeam();
+  </script>
+</body>
+</html>
+

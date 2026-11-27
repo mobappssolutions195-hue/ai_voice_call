@@ -39,7 +39,7 @@ class TicketCreate(BaseModel):
     customer_name: str = Field(..., min_length=2)
     customer_phone: str = Field(..., min_length=3)
     customer_email: Optional[str] = None
-    category: IssueCategory = IssueCategory.GENERAL
+    category: str = "General"
     priority: TicketPriority = TicketPriority.MEDIUM
     subject: str = Field(..., min_length=3, max_length=255)
     description: str = Field(..., min_length=5)
@@ -57,11 +57,12 @@ class TicketReassignRequest(BaseModel):
 class TicketUpdate(BaseModel):
     status: Optional[TicketStatus] = None
     priority: Optional[TicketPriority] = None
-    category: Optional[IssueCategory] = None
+    category: Optional[str] = None
     assigned_to_id: Optional[str] = None
     department_id: Optional[str] = None
     resolution_notes: Optional[str] = None
     escalation_reason: Optional[str] = None
+    sla_due_date: Optional[datetime] = None
 
 
 class TicketResponse(BaseModel):
@@ -78,7 +79,9 @@ class TicketResponse(BaseModel):
     description: str
     resolution_notes: Optional[str]
     assigned_to_id: Optional[str]
+    assigned_to_name: Optional[str] = None
     department_id: Optional[str]
+    department_name: Optional[str] = None
     source_channel: str
     sla_due_date: Optional[datetime]
     is_escalated: bool
@@ -91,5 +94,6 @@ class TicketResponse(BaseModel):
 
     comments: List[TicketCommentResponse] = Field(default_factory=list)
     audit_logs: List[TicketAuditLogResponse] = Field(default_factory=list)
+    channel_history: List[dict] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)

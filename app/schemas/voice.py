@@ -56,7 +56,9 @@ class CallSessionResponse(BaseModel):
     department_id: Optional[str] = None
     department_queue_name: Optional[str] = None
     transferred_to_agent_id: Optional[str] = None
+    agent_name: Optional[str] = None
     is_queued: bool = False
+    recording_consent: bool = True
     ticket_id: Optional[str] = None
     ticket_number: Optional[str] = None
     follow_up_ticket_created: bool = False

@@ -185,17 +185,17 @@
 
     // Seed demo accounts per org slug (only shown for known demo orgs)
     const DEMO_ACCOUNTS = {
-      'meridian-bank': [
-        { label: 'Bank Admin',      badge: 'badge-admin',      name: 'Bank Admin',       email: 'admin@meridianbank.com',         pass: 'AdminPass123!' },
-        { label: 'Bank Supervisor', badge: 'badge-supervisor', name: 'Bank Supervisor',  email: 'supervisor@meridianbank.com',    pass: 'SuperPass123!' },
-        { label: 'Bank Agent 1',    badge: 'badge-agent',      name: 'Bank Agent',       email: 'agent.john@meridianbank.com',    pass: 'AgentPass123!' },
-        { label: 'Bank Agent 2',    badge: 'badge-agent',      name: 'Bank Agent 2',     email: 'agent.lisa@meridianbank.com',    pass: 'AgentPass123!' },
+      'citycare-hospital': [
+        { label: 'Org Admin',   badge: 'badge-admin',      name: 'Dr. Ananya Rao',  email: 'ananya.rao@citycare.demo',    pass: 'DemoPass123!' },
+        { label: 'Supervisor',  badge: 'badge-supervisor', name: 'Vikram Shetty',   email: 'vikram.shetty@citycare.demo', pass: 'DemoPass123!' },
+        { label: 'Agent',       badge: 'badge-agent',      name: 'Priya Nair',      email: 'priya.nair@citycare.demo',    pass: 'DemoPass123!' },
+        { label: 'Agent',       badge: 'badge-agent',      name: 'Rahul Menon',     email: 'rahul.menon@citycare.demo',   pass: 'DemoPass123!' },
       ],
-      'healthfirst-clinic': [
-        { label: 'Clinic Admin',       badge: 'badge-admin',      name: 'Clinic Admin',      email: 'admin@healthfirst.com',          pass: 'AdminPass123!' },
-        { label: 'Clinic Supervisor',  badge: 'badge-supervisor', name: 'Clinic Supervisor', email: 'supervisor@healthfirst.com',     pass: 'SuperPass123!' },
-        { label: 'Clinic Agent 1',     badge: 'badge-agent',      name: 'Clinic Agent',      email: 'agent.sarah@healthfirst.com',    pass: 'AgentPass123!' },
-        { label: 'Clinic Agent 2',     badge: 'badge-agent',      name: 'Clinic Agent 2',    email: 'agent.david@healthfirst.com',    pass: 'AgentPass123!' },
+      'quickbank': [
+        { label: 'Org Admin',   badge: 'badge-admin',      name: 'Nikhil Bansal',   email: 'nikhil.bansal@quickbank.demo',   pass: 'DemoPass123!' },
+        { label: 'Supervisor',  badge: 'badge-supervisor', name: 'Shreya Deshmukh', email: 'shreya.deshmukh@quickbank.demo', pass: 'DemoPass123!' },
+        { label: 'Agent',       badge: 'badge-agent',      name: 'Divya Pillai',    email: 'divya.pillai@quickbank.demo',    pass: 'DemoPass123!' },
+        { label: 'Agent',       badge: 'badge-agent',      name: 'Imran Qureshi',   email: 'imran.qureshi@quickbank.demo',   pass: 'DemoPass123!' },
       ]
     };
 
@@ -240,22 +240,20 @@
         // Show card
         document.getElementById('authCard').style.display = 'block';
 
-        // Show demo accounts if available and DEMO_MODE is true
-        if (branding.demo_mode) {
-          const demos = DEMO_ACCOUNTS[ORG_SLUG];
-          if (demos && demos.length) {
-            const grid = document.getElementById('demoGrid');
-            grid.innerHTML = demos.map((a, i) => `
-              <button type="button" class="demo-btn" onclick="selectDemo(${i})">
-                <div class="demo-btn-top">
-                  <span class="demo-user-name">${a.name}</span>
-                  <span class="demo-role-badge ${a.badge}">${a.label.split(' ').pop()}</span>
-                </div>
-                <span class="demo-user-sub">${a.email}</span>
-              </button>
-            `).join('');
-            document.getElementById('demoBox').style.display = 'block';
-          }
+        // Show quick clickable demo accounts for seeded demo organisations
+        const demos = DEMO_ACCOUNTS[ORG_SLUG];
+        if (demos && demos.length) {
+          const grid = document.getElementById('demoGrid');
+          grid.innerHTML = demos.map((a, i) => `
+            <button type="button" class="demo-btn" onclick="selectDemo(${i})">
+              <div class="demo-btn-top">
+                <span class="demo-user-name">${a.name}</span>
+                <span class="demo-role-badge ${a.badge}">${a.label.split(' ').pop()}</span>
+              </div>
+              <span class="demo-user-sub">${a.email}</span>
+            </button>
+          `).join('');
+          document.getElementById('demoBox').style.display = 'block';
         }
 
         // Handle query params
@@ -382,9 +380,9 @@
         sessionStorage.setItem('user_org_id', userProfile.organisation_id || '');
 
         const role = userProfile.role;
-        let target = '/agent-workspace';
-        if (role === 'org_admin') target = '/reports';
-        else if (role === 'supervisor') target = '/agent-workspace?view=supervisor';
+        let target = '/softphone';
+        if (role === 'org_admin') target = '/dashboard';
+        else if (role === 'supervisor') target = '/queues';
 
         // Check forced password change requirement
         if (userProfile.must_change_password) {
@@ -468,7 +466,7 @@
 
         document.getElementById('cpBtnText').textContent = "✓ Password Updated! Redirecting...";
         setTimeout(() => {
-          window.location.href = window._pendingRedirectTarget || '/reports';
+          window.location.href = window._pendingRedirectTarget || '/dashboard';
         }, 500);
 
       } catch (err) {

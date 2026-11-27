@@ -1,4 +1,5 @@
 import os
+import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,9 +12,21 @@ import app.models  # Ensure all models are loaded
 from app.core.database import engine
 
 
+logger = logging.getLogger(__name__)
+
+
+def _is_demo_mode() -> bool:
+    return bool(settings.DEMO_MODE or os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes"))
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Schema creation is managed strictly through Alembic migrations (001 -> 005)
+    # Schema creation is managed strictly through Alembic migrations
+    if _is_demo_mode():
+        logger.warning(
+            "DEMO_MODE=true: /app demo identity switcher and POST /api/v1/auth/demo-login are enabled. "
+            "Set DEMO_MODE=false in production."
+        )
     yield
 
 
@@ -68,7 +81,7 @@ def get_widget_script():
 @app.get("/embeddable-chat", include_in_schema=False)
 def widget_demo_page():
     html_path = os.path.join(os.path.dirname(__file__), "static", "widget_demo.html")
-    return FileResponse(html_path)
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/voice/call", include_in_schema=False)
@@ -76,7 +89,7 @@ def widget_demo_page():
 @app.get("/simulated-call", include_in_schema=False)
 def simulated_call_page():
     html_path = os.path.join(os.path.dirname(__file__), "static", "simulated_call.html")
-    return FileResponse(html_path)
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/workspace", include_in_schema=False)
@@ -85,6 +98,102 @@ def simulated_call_page():
 @app.get("/demo/agent", include_in_schema=False)
 def agent_workspace_page():
     html_path = os.path.join(os.path.dirname(__file__), "static", "agent_workspace.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/dashboard", include_in_schema=False)
+def dashboard_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "dashboard.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/queues", include_in_schema=False)
+def queues_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "queues.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/softphone", include_in_schema=False)
+def softphone_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "softphone.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/tickets", include_in_schema=False)
+def tickets_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "tickets.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/tickets/{ticket_id}", include_in_schema=False)
+def ticket_detail_page(ticket_id: str):
+    html_path = os.path.join(os.path.dirname(__file__), "static", "ticket_detail.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/customers", include_in_schema=False)
+def customers_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "customers.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/calls", include_in_schema=False)
+def calls_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "calls.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/chat", include_in_schema=False)
+def web_chatbot_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "chat.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/widget", include_in_schema=False)
+def web_widget_settings_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "widget_settings.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/whatsapp", include_in_schema=False)
+def whatsapp_inbox_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "whatsapp.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/templates", include_in_schema=False)
+def templates_consent_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "templates.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/knowledge", include_in_schema=False)
+def knowledge_base_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "knowledge.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/routing", include_in_schema=False)
+def call_routing_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "routing.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/ai-behaviour", include_in_schema=False)
+def ai_behaviour_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "ai_behaviour.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/team", include_in_schema=False)
+def team_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "team.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/audit", include_in_schema=False)
+def audit_log_page():
+    html_path = os.path.join(os.path.dirname(__file__), "static", "audit.html")
     return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
@@ -113,7 +222,7 @@ def reports_dashboard_page():
 @app.get("/demo/printable-report", include_in_schema=False)
 def printable_report_page():
     html_path = os.path.join(os.path.dirname(__file__), "static", "printable_report.html")
-    return FileResponse(html_path)
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.get("/demo-video", include_in_schema=False)
@@ -127,14 +236,14 @@ def demo_video_page():
 @app.api_route("/login", methods=["GET", "HEAD"], include_in_schema=False)
 def login_page():
     html_path = os.path.join(os.path.dirname(__file__), "static", "login.html")
-    return FileResponse(html_path)
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.api_route("/platform/login", methods=["GET", "HEAD"], include_in_schema=False)
 def platform_login_page():
     """Platform Owner dedicated login page."""
     html_path = os.path.join(os.path.dirname(__file__), "static", "platform_login.html")
-    return FileResponse(html_path)
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.api_route("/platform/organisations/{org_id}", methods=["GET", "HEAD"], include_in_schema=False)
@@ -164,7 +273,7 @@ def company_login_page(org_slug: str, db=None):
                 status_code=404,
             )
     html_path = os.path.join(os.path.dirname(__file__), "static", "company_login.html")
-    return FileResponse(html_path)
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
 @app.api_route("/auth.js", methods=["GET", "HEAD"], include_in_schema=False)
@@ -179,8 +288,20 @@ def demo_portal_page():
     return FileResponse(html_path)
 
 
+@app.api_route("/app", methods=["GET", "HEAD"], include_in_schema=False)
+def demo_switcher_page():
+    if not _is_demo_mode():
+        from fastapi.responses import HTMLResponse
+        return HTMLResponse(content="<h1>404 Not Found</h1><p>Demo workspace is disabled.</p>", status_code=404)
+    html_path = os.path.join(os.path.dirname(__file__), "static", "demo_switcher.html")
+    return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
 @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
 def root_redirect(request: Request):
+    if _is_demo_mode():
+        html_path = os.path.join(os.path.dirname(__file__), "static", "landing.html")
+        return FileResponse(html_path, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
     return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
 
 

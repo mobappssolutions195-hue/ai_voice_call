@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ticket Detail · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div style="margin-bottom:14px;">
+      <a href="/tickets" style="color:var(--muted-foreground);text-decoration:none;font-size:13px;">&larr; Back to Tickets</a>
+    </div>
+
+    <div class="helix-page-header">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+          <span class="helix-badge info" id="tdRef">—</span>
+          <span class="helix-badge" id="tdStatusBadge">—</span>
+          <span class="helix-badge" id="tdSlaBadge" style="display:none;">SLA BREACHED</span>
+        </div>
+        <h1 class="display-title" style="margin:0;font-size:32px;line-height:36px;" id="tdSubject">Loading ticket…</h1>
+        <p class="helix-page-sub" id="tdMeta"></p>
+      </div>
+    </div>
+
+    <div class="helix-two-col">
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <section class="helix-card">
+          <h2 class="helix-section-title">Description</h2>
+          <p id="tdDesc" style="margin:0;font-size:14px;line-height:1.6;"></p>
+        </section>
+
+        <section class="helix-card">
+          <h2 class="helix-section-title">Channel history</h2>
+          <div id="tdChannelHistory"><div class="helix-empty">No linked call or chat history.</div></div>
+        </section>
+
+        <section class="helix-card">
+          <h2 class="helix-section-title">Notes &amp; comments</h2>
+          <div id="tdComments" style="margin-bottom:14px;"></div>
+          <form id="noteForm" style="display:flex;gap:8px;">
+            <input class="helix-input" id="noteInput" placeholder="Add an internal note…" required style="flex:1;" />
+            <button type="submit" class="helix-btn-primary">Add note</button>
+          </form>
+        </section>
+
+        <section class="helix-card">
+          <h2 class="helix-section-title">Audit trail</h2>
+          <div id="tdAudit"></div>
+        </section>
+      </div>
+
+      <section class="helix-card" style="align-self:start;">
+        <h2 class="helix-section-title">Assignment &amp; state</h2>
+        <form id="updateForm">
+          <div class="helix-form-group">
+            <label class="helix-form-label">Status</label>
+            <select class="helix-select" id="upStatus" style="width:100%;">
+              <option value="New">New</option>
+              <option value="Open">Open</option>
+              <option value="Assigned">Assigned</option>
+              <option value="Pending Customer">Pending Customer</option>
+              <option value="Escalated">Escalated</option>
+              <option value="Resolved">Resolved</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">Priority</label>
+            <select class="helix-select" id="upPriority" style="width:100%;">
+              <option value="Low">Low</option>
+              <option value="Medium">Medium</option>
+              <option value="High">High</option>
+              <option value="Urgent">Urgent</option>
+            </select>
+          </div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">Category</label>
+            <input class="helix-input" id="upCategory" style="width:100%;" />
+          </div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">Department</label>
+            <select class="helix-select" id="upDept" style="width:100%;"><option value="">Unassigned</option></select>
+          </div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">Follow-up deadline</label>
+            <input class="helix-input" type="datetime-local" id="upDue" style="width:100%;" />
+          </div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">Resolution notes</label>
+            <textarea class="helix-textarea" id="upResNotes" rows="3" style="width:100%;"></textarea>
+          </div>
+          <button type="submit" class="helix-btn-primary" style="width:100%;">Save changes</button>
+          <div id="saveMsg" style="font-size:12px;color:var(--status-success);margin-top:8px;display:none;">Saved.</div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    const ticketId = window.location.pathname.split('/').filter(Boolean).pop();
+
+    async function loadDepartments() {
+      const res = await fetch('/api/v1/departments/');
+      if (!res.ok) return;
+      const depts = await res.json();
+      const sel = document.getElementById('upDept');
+      sel.innerHTML = '<option value="">Unassigned</option>' + depts.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
+    }
+
+    async function loadTicket() {
+      const res = await fetch(`/api/v1/tickets/${ticketId}`);
+      if (!res.ok) return;
+      const t = await res.json();
+      document.title = `${t.ticket_number} · Helix`;
+      document.getElementById('tdRef').textContent = t.ticket_number;
+      document.getElementById('tdStatusBadge').textContent = t.status;
+      document.getElementById('tdSlaBadge').style.display = t.is_sla_breached ? 'inline-flex' : 'none';
+      document.getElementById('tdSlaBadge').className = 'helix-badge danger';
+      document.getElementById('tdSubject').textContent = t.subject;
+      document.getElementById('tdMeta').textContent = `${t.customer_name} (${t.customer_phone}) · Channel: ${t.source_channel} · Owner: ${t.assigned_to_name || 'Unassigned'}`;
+      document.getElementById('tdDesc').textContent = t.description;
+
+      document.getElementById('upStatus').value = t.status;
+      document.getElementById('upPriority').value = t.priority;
+      document.getElementById('upCategory').value = t.category;
+      document.getElementById('upDept').value = t.department_id || '';
+      document.getElementById('upResNotes').value = t.resolution_notes || '';
+      if (t.sla_due_date) {
+        const dt = new Date(t.sla_due_date);
+        document.getElementById('upDue').value = new Date(dt.getTime() - dt.getTimezoneOffset()*60000).toISOString().slice(0, 16);
+      }
+
+      document.getElementById('tdChannelHistory').innerHTML = !(t.channel_history || []).length
+        ? '<div class="helix-empty">No linked call or chat sessions.</div>'
+        : t.channel_history.map(h => `
+          <div class="helix-list-item">
+            <div>
+              <strong>${esc(h.type.toUpperCase())} · ${esc(h.reference)}</strong>
+              <div style="font-size:12px;color:var(--muted-foreground);">${esc(h.summary)}</div>
+            </div>
+            <span class="helix-badge info">${esc(h.outcome || 'recorded')}</span>
+          </div>
+        `).join('');
+
+      document.getElementById('tdComments').innerHTML = !(t.comments || []).length
+        ? '<div style="font-size:13px;color:var(--muted-foreground);">No notes yet.</div>'
+        : t.comments.map(c => `
+          <div class="helix-list-item" style="display:block;">
+            <div style="font-size:12px;color:var(--muted-foreground);margin-bottom:4px;">${esc(c.author_name)} · ${new Date(c.created_at).toLocaleString()}</div>
+            <div style="font-size:13px;">${esc(c.content)}</div>
+          </div>
+        `).join('');
+
+      document.getElementById('tdAudit').innerHTML = !(t.audit_logs || []).length
+        ? '<div class="helix-empty">No audit entries.</div>'
+        : t.audit_logs.map(a => `
+          <div class="helix-list-item" style="display:block;">
+            <div style="font-size:12px;font-weight:600;">${esc(a.action)} · ${esc(a.actor_name)}</div>
+            <div style="font-size:12px;color:var(--muted-foreground);">${esc(a.details || ((a.old_value || '') + ' -> ' + (a.new_value || '')))}</div>
+          </div>
+        `).join('');
+    }
+
+    document.getElementById('noteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const content = document.getElementById('noteInput').value.trim();
+      if (!content) return;
+      const res = await fetch(`/api/v1/tickets/${ticketId}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content, is_internal: true }),
+      });
+      if (res.ok) {
+        document.getElementById('noteInput').value = '';
+        loadTicket();
+      }
+    });
+
+    document.getElementById('updateForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const dueVal = document.getElementById('upDue').value;
+      const body = {
+        status: document.getElementById('upStatus').value,
+        priority: document.getElementById('upPriority').value,
+        category: document.getElementById('upCategory').value,
+        department_id: document.getElementById('upDept').value || null,
+        resolution_notes: document.getElementById('upResNotes').value,
+      };
+      if (dueVal) body.sla_due_date = new Date(dueVal).toISOString();
+      const res = await fetch(`/api/v1/tickets/${ticketId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        document.getElementById('saveMsg').style.display = 'block';
+        loadTicket();
+      }
+    });
+
+    loadDepartments().then(loadTicket);
+  </script>
+</body>
+</html>
+

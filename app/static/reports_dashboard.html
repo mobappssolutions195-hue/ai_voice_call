@@ -4,88 +4,135 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reports & Operational Analytics | Multi-Tenant AI Platform</title>
+    <script>
+      (function () {
+        var t = localStorage.getItem('helix_theme');
+        document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+        try {
+          var u = JSON.parse(sessionStorage.getItem('user') || '{}');
+          if (u && u.role === 'org_admin') document.documentElement.setAttribute('data-org-admin-reports', '1');
+        } catch (_) {}
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/helix-theme.css" />
+    <script src="/static/helix-shell.js"></script>
     <script src="/auth.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        :root {
-            --bg-primary: #0f172a;
-            --bg-card: #1e293b;
-            --bg-surface: #334155;
-            --border-color: #475569;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --primary: #2563eb;
-            --primary-hover: #1d4ed8;
-            --success: #10b981;
-            --warning: #f59e0b;
-            --danger: #ef4444;
+        html body {
+            background: var(--background) !important;
+            color: var(--foreground) !important;
+            font-family: var(--font-sans) !important;
+        }
+        html[data-org-admin-reports="1"] .helix-card,
+        html[data-org-admin-reports="1"] .helix-kpi-card {
+            color: var(--foreground);
+        }
+        .rep-bar-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; align-items: end; height: 190px; padding: 14px 8px 4px; border-bottom: 1px solid var(--border); }
+        .rep-day-col { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+        .rep-bars { display: flex; align-items: flex-end; gap: 4px; height: 140px; }
+        .rep-bar-calls { width: 14px; border-radius: 4px 4px 0 0; background: var(--primary); min-height: 3px; }
+        .rep-bar-tickets { width: 14px; border-radius: 4px 4px 0 0; background: #fbbf24; min-height: 3px; }
+        .rep-four-col { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .rep-prog-track { height: 6px; border-radius: 999px; background: var(--card-elevated); overflow: hidden; margin-top: 5px; }
+        .rep-prog-fill { height: 100%; border-radius: 999px; background: var(--primary); }
+        @media (max-width: 1024px) { .rep-four-col { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (max-width: 600px) { .rep-four-col { grid-template-columns: 1fr; } }
+
+        :root,
+        :root[data-theme="dark"] {
+            --bg-primary: var(--background);
+            --bg-card: var(--card);
+            --bg-surface: var(--card-elevated);
+            --border-color: var(--border);
+            --text-main: var(--foreground);
+            --text-muted: var(--muted-foreground);
+            --rep-btn-primary: var(--primary);
+            --rep-btn-hover: #1ea97f;
+            --rep-th-bg: rgba(15, 23, 42, 0.72);
+            --rep-row-hover: rgba(51, 65, 85, 0.4);
+            --rep-checklist-bg: rgba(15, 23, 42, 0.6);
+            --success: var(--status-success);
+            --warning: var(--status-warning);
+            --danger: var(--status-danger);
             --purple: #8b5cf6;
         }
+        :root[data-theme="light"] {
+            --bg-primary: var(--background);
+            --bg-card: var(--card);
+            --bg-surface: var(--card-elevated);
+            --border-color: var(--border);
+            --text-main: var(--foreground);
+            --text-muted: var(--muted-foreground);
+            --rep-btn-primary: var(--primary);
+            --rep-btn-hover: #0d665f;
+            --rep-th-bg: #f1f5f9;
+            --rep-row-hover: #f8fafc;
+            --rep-checklist-bg: #f8fafc;
+            --success: var(--status-success);
+            --warning: var(--status-warning);
+            --danger: var(--status-danger);
+            --purple: #7c3aed;
+        }
+
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
         body { background: var(--bg-primary); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
 
-        /* Top Bar */
-        .topbar {
-            background: rgba(30, 41, 59, 0.95);
-            backdrop-filter: blur(10px);
-            border-bottom: 1px solid var(--border-color);
-            padding: 14px 28px;
+        .legacy-toolbar {
             display: flex;
-            align-items: center;
             justify-content: space-between;
-            position: sticky;
-            top: 0;
-            z-index: 40;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 12px 24px;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
         }
-        .brand-block { display: flex; align-items: center; gap: 12px; }
-        .tenant-badge {
-            background: rgba(37, 99, 235, 0.2);
-            color: #60a5fa;
-            border: 1px solid rgba(37, 99, 235, 0.4);
-            padding: 4px 10px;
-            border-radius: 6px;
-            font-size: 11px;
+        .legacy-toolbar h2 {
+            font-size: 17px;
             font-weight: 700;
-            text-transform: uppercase;
+            color: var(--text-main);
+            margin: 0;
         }
-        .top-actions { display: flex; align-items: center; gap: 12px; }
 
         /* Controls / Filter Bar */
         .filter-bar {
             background: var(--bg-card);
             border-bottom: 1px solid var(--border-color);
-            padding: 14px 28px;
+            padding: 14px 24px;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
+            gap: 14px;
         }
-        .filter-group { display: flex; align-items: center; gap: 10px; }
+        .filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
         .filter-label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
         .date-input {
-            background: #0f172a;
+            background: var(--bg-surface);
             border: 1px solid var(--border-color);
             border-radius: 6px;
             padding: 7px 10px;
             font-size: 12px;
-            color: #fff;
+            color: var(--text-main);
         }
         .btn-preset {
             background: var(--bg-surface);
             border: 1px solid var(--border-color);
-            color: #e2e8f0;
+            color: var(--text-main);
             padding: 6px 10px;
             border-radius: 6px;
             font-size: 11px;
             cursor: pointer;
             transition: all 0.2s;
         }
-        .btn-preset:hover, .btn-preset.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .btn-preset:hover, .btn-preset.active { background: var(--rep-btn-primary); border-color: var(--rep-btn-primary); color: var(--primary-foreground); }
 
         .btn {
-            background: var(--primary);
-            color: #fff;
+            background: var(--rep-btn-primary);
+            color: var(--primary-foreground);
             border: none;
             padding: 8px 14px;
             border-radius: 6px;
@@ -98,17 +145,17 @@
             text-decoration: none;
             transition: all 0.2s;
         }
-        .btn:hover { background: var(--primary-hover); }
-        .btn-outline { background: transparent; border: 1px solid var(--border-color); color: #e2e8f0; }
+        .btn:hover { background: var(--rep-btn-hover); }
+        .btn-outline { background: transparent; border: 1px solid var(--border-color); color: var(--text-main); }
         .btn-outline:hover { background: var(--bg-surface); }
-        .btn-success { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
-        .btn-success:hover { background: #10b981; color: #fff; }
+        .btn-success { background: var(--status-success-bg); color: var(--status-success); border: 1px solid var(--status-success); }
+        .btn-success:hover { background: var(--status-success); color: #ffffff; }
 
         /* Container */
         .container { max-width: 1440px; margin: 0 auto; width: 100%; padding: 24px; flex: 1; }
 
         /* KPI Grid */
-        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
         .kpi-card {
             background: var(--bg-card);
             border: 1px solid var(--border-color);
@@ -117,22 +164,24 @@
             position: relative;
         }
         .kpi-title { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
-        .kpi-val { font-size: 26px; font-weight: 700; color: #fff; }
+        .kpi-val { font-size: 26px; font-weight: 700; color: var(--text-main); }
         .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 
         /* Charts Row */
-        .charts-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+        .charts-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-bottom: 24px; }
+        @media (max-width: 1024px) { .charts-grid { grid-template-columns: 1fr; } }
         .chart-card {
             background: var(--bg-card);
             border: 1px solid var(--border-color);
             border-radius: 12px;
             padding: 20px;
         }
-        .chart-title { font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 14px; }
+        .chart-title { font-size: 14px; font-weight: 600; color: var(--text-main); margin-bottom: 14px; }
         canvas { width: 100% !important; height: 230px !important; }
 
         /* Tables Grid */
-        .tables-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+        .tables-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-bottom: 24px; }
+        @media (max-width: 900px) { .tables-grid { grid-template-columns: 1fr; } }
         .card {
             background: var(--bg-card);
             border: 1px solid var(--border-color);
@@ -146,12 +195,12 @@
             justify-content: space-between;
             align-items: center;
         }
-        .card-title { font-size: 14px; font-weight: 600; color: #fff; }
+        .card-title { font-size: 14px; font-weight: 600; color: var(--text-main); }
 
         table { width: 100%; border-collapse: collapse; text-align: left; }
-        th { background: #172033; padding: 10px 16px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border-color); }
-        td { padding: 12px 16px; font-size: 12px; border-bottom: 1px solid var(--border-color); color: #cbd5e1; }
-        tr:hover { background: rgba(51, 65, 85, 0.4); }
+        th { background: var(--rep-th-bg); padding: 10px 16px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; border-bottom: 1px solid var(--border-color); }
+        td { padding: 12px 16px; font-size: 12px; border-bottom: 1px solid var(--border-color); color: var(--text-main); }
+        tr:hover { background: var(--rep-row-hover); }
 
         .badge {
             display: inline-block;
@@ -160,17 +209,63 @@
             font-size: 11px;
             font-weight: 600;
         }
-        .badge-red { background: rgba(239, 68, 68, 0.2); color: #f87171; }
-        .badge-amber { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
-        .badge-green { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+        .badge-red { background: var(--status-danger-bg); color: var(--status-danger); }
+        .badge-amber { background: var(--status-warning-bg); color: var(--status-warning); }
+        .badge-green { background: var(--status-success-bg); color: var(--status-success); }
     </style>
 </head>
 <body>
+    <main id="orgAdminReportsWrap" class="helix-page-content" style="display:none;max-width:1240px;">
+      <div class="helix-page-header">
+        <div>
+          <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Reports</h1>
+          <p class="helix-page-sub">Containment, resolution and channel mix for this organisation</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="date" id="orgStart" class="helix-input" />
+          <input type="date" id="orgEnd" class="helix-input" />
+          <button type="button" class="helix-btn-primary" onclick="applyOrgReportFilter()">Apply</button>
+          <button type="button" class="helix-btn-ghost" onclick="downloadOrgCsv('calls')">Export Calls CSV</button>
+          <button type="button" class="helix-btn-ghost" onclick="downloadOrgCsv('tickets')">Export Tickets CSV</button>
+          <a href="/reports/printable" id="orgPrintableLink" onclick="return openPrintableReport(event, this.href);" class="helix-btn-ghost">Printable View</a>
+        </div>
+      </div>
 
+      <div class="helix-kpi-grid" id="orgRepKpis"></div>
+
+      <section class="helix-card" style="margin-bottom:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h2 class="helix-section-title" style="margin:0;">Last seven days</h2>
+            <p class="helix-page-sub">Calls and tickets created per day</p>
+          </div>
+          <div style="display:flex;gap:14px;font-size:12px;color:var(--muted-foreground);">
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--primary);margin-right:5px;"></span>Calls</span>
+            <span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#fbbf24;margin-right:5px;"></span>Tickets</span>
+          </div>
+        </div>
+        <div class="rep-bar-chart" id="org7dChart"></div>
+      </section>
+
+      <div class="rep-four-col" id="orgBreakdowns"></div>
+
+      <div class="helix-two-col">
+        <section class="helix-card">
+          <h2 class="helix-section-title">Unanswered questions &amp; KB gaps</h2>
+          <div id="orgRepGaps"><div class="helix-empty">Loading…</div></div>
+        </section>
+        <section class="helix-card">
+          <h2 class="helix-section-title">Outbound campaigns &amp; usage</h2>
+          <div id="orgRepCampaigns"><div class="helix-empty">Loading…</div></div>
+        </section>
+      </div>
+    </main>
+
+    <div id="legacyReportsWrap">
     <!-- Page Action Toolbar -->
-    <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 24px; background:var(--bg-surface); border-bottom:1px solid var(--border-color);">
+    <div class="legacy-toolbar">
         <div style="display:flex; align-items:center; gap:10px;">
-            <h2 style="font-size:17px; font-weight:700; color:#fff; margin:0;">Operational Analytics &amp; Reports</h2>
+            <h2>Operational Analytics &amp; Reports</h2>
         </div>
         <div style="display:flex; align-items:center; gap:10px;">
             <!-- Hidden badge for compatibility with legacy test selectors -->
@@ -178,12 +273,12 @@
             <!-- Tenant Switcher Dropdown for Platform Owner & Demo -->
             <div id="companySwitcherWrap" style="display:none; align-items:center; gap:8px;">
                 <label for="tenant-select" style="font-size:12px; font-weight:600; color:var(--text-muted);">🏢 Company:</label>
-                <select id="tenant-select" class="date-input" style="background:#1e293b; color:#fff; border:1px solid #3b82f6; font-weight:600; padding:6px 12px; border-radius:6px; cursor:pointer;" onchange="switchTenant(this.value)">
-                    <option value="bank">Meridian Trust Bank (Admin)</option>
-                    <option value="clinic">HealthFirst Medical Clinic (Admin)</option>
+                <select id="tenant-select" class="date-input" style="background:var(--bg-surface); color:var(--text-main); border:1px solid var(--status-info); font-weight:600; padding:6px 12px; border-radius:6px; cursor:pointer;" onchange="switchTenant(this.value)">
+                    <option value="citycare-hospital">CityCare Hospital</option>
+                    <option value="quickbank">QuickBank</option>
                 </select>
             </div>
-            <a href="/reports/printable" id="printable-link" target="_blank" class="btn btn-outline" style="font-size:12px; padding:6px 12px;">🖨️ Printable Executive View</a>
+            <a href="/reports/printable" id="printable-link" onclick="return openPrintableReport(event, this.href);" class="btn btn-outline" style="font-size:12px; padding:6px 12px;">🖨️ Printable Executive View</a>
         </div>
     </div>
 
@@ -216,12 +311,12 @@
         <!-- Company Overview & Setup Checklist Header -->
         <section id="company-overview-section" style="margin-bottom: 24px;">
             <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px;">
-                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; margin-bottom:16px; border-bottom:1px solid rgba(71,85,105,0.4); padding-bottom:16px;">
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; margin-bottom:16px; border-bottom:1px solid var(--border-color); padding-bottom:16px;">
                     <div>
                         <div style="display:flex; align-items:center; gap:10px;">
                             <span style="font-size:22px;">🏢</span>
-                            <h1 id="dashboard-company-name" style="font-size:20px; font-weight:700; color:#fff; margin:0;">Company Dashboard</h1>
-                            <span id="dashboard-org-slug" style="font-size:12px; color:var(--text-muted); background:rgba(15,23,42,0.6); padding:2px 8px; border-radius:4px;"></span>
+                            <h1 id="dashboard-company-name" style="font-size:20px; font-weight:700; color:var(--text-main); margin:0;">Company Dashboard</h1>
+                            <span id="dashboard-org-slug" style="font-size:12px; color:var(--text-muted); background:var(--bg-surface); padding:2px 8px; border-radius:4px;"></span>
                         </div>
                         <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">
                             Managed by platform owner &bull; Multi-channel enterprise workspace
@@ -233,12 +328,12 @@
                 </div>
 
                 <!-- Setup Checklist Card -->
-                <div id="setup-checklist-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <div id="setup-checklist-card" style="background: var(--rep-checklist-bg); border: 1px solid var(--border-color); border-radius: 10px; padding: 16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
                         <div style="display:flex; align-items:center; gap:8px;">
                             <span style="font-size:16px;">📋</span>
-                            <span style="font-weight:700; font-size:14px; color:#fff;">Setup checklist</span>
-                            <span id="checklist-progress-badge" style="font-size:11px; padding:2px 8px; border-radius:12px; font-weight:600; background:rgba(37,99,235,0.2); color:#60a5fa; border:1px solid rgba(37,99,235,0.4);">Loading...</span>
+                            <span style="font-weight:700; font-size:14px; color:var(--text-main);">Setup checklist</span>
+                            <span id="checklist-progress-badge" style="font-size:11px; padding:2px 8px; border-radius:12px; font-weight:600; background:var(--status-info-bg); color:var(--status-info); border:1px solid var(--status-info);">Loading...</span>
                         </div>
                         <span style="font-size:11px; color:var(--text-muted);">Saved per company &bull; Automatically ticks on completion</span>
                     </div>
@@ -357,8 +452,8 @@
                     <p style="font-size:13px; margin-bottom:8px;"><strong>Total Campaigns:</strong> <span id="camp-total">--</span></p>
                     <p style="font-size:13px; margin-bottom:8px;"><strong>Contacts Dispatched:</strong> <span id="camp-disp">--</span></p>
                     <p style="font-size:13px; margin-bottom:8px;"><strong>Answered Interactions:</strong> <span id="camp-ans">--</span></p>
-                    <p style="font-size:13px; margin-bottom:8px;"><strong>Opt-Outs Respected:</strong> <span id="camp-opt" style="color:var(--success);">--</span> (Pre-screened & blocked)</p>
-                    <p style="font-size:13px;"><strong>Connection Success Rate:</strong> <span id="camp-rate" style="color:#60a5fa; font-weight:700;">--%</span></p>
+                    <p style="font-size:13px; margin-bottom:8px;"><strong>Opt-Outs Respected:</strong> <span id="camp-opt" style="color:var(--success);">--</span> (Pre-screened &amp; blocked)</p>
+                    <p style="font-size:13px;"><strong>Connection Success Rate:</strong> <span id="camp-rate" style="color:var(--status-info); font-weight:700;">--%</span></p>
                 </div>
                 <div>
                     <h4 style="font-size:13px; color:var(--text-muted); margin-bottom:12px; text-transform:uppercase;">AI Minutes & Quota</h4>
@@ -369,19 +464,21 @@
                 </div>
             </div>
         </div>
+    </main>
+    </div>
 
     <!-- Modal: Reset Staff Password -->
     <div id="reset-staff-modal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.7); backdrop-filter:blur(4px); z-index:9999; align-items:center; justify-content:center;">
-        <div style="background:#111827; border:1px solid #1f2937; border-radius:12px; width:90%; max-width:420px; padding:24px;">
+        <div style="background:var(--bg-card); border:1px solid var(--border-color); border-radius:12px; width:90%; max-width:420px; padding:24px; color:var(--text-main);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                <h3 style="font-size:16px; font-weight:700; color:#fff;">Reset Password</h3>
-                <button type="button" onclick="closeResetModal()" style="background:none; border:none; color:#9ca3af; font-size:18px; cursor:pointer;">&times;</button>
+                <h3 style="font-size:16px; font-weight:700; color:var(--text-main);">Reset Password</h3>
+                <button type="button" onclick="closeResetModal()" style="background:none; border:none; color:var(--text-muted); font-size:18px; cursor:pointer;">&times;</button>
             </div>
-            <p style="font-size:13px; color:#94a3b8; margin-bottom:14px;">Resetting password for: <strong id="reset-target-name" style="color:#fff;"></strong></p>
+            <p style="font-size:13px; color:var(--text-muted); margin-bottom:14px;">Resetting password for: <strong id="reset-target-name" style="color:var(--text-main);"></strong></p>
             <div style="margin-bottom:18px;">
-                <label style="display:block; font-size:12px; color:#94a3b8; margin-bottom:4px;">New Temporary Password (min 6 chars)</label>
+                <label style="display:block; font-size:12px; color:var(--text-muted); margin-bottom:4px;">New Temporary Password (min 6 chars)</label>
                 <input type="text" id="reset-new-pass" class="date-input" style="width:100%; box-sizing:border-box;" value="NewPass123!" required>
-                <div style="font-size:11px; color:#fbbf24; margin-top:4px;">User will be prompted to change on next login.</div>
+                <div style="font-size:11px; color:var(--status-warning); margin-top:4px;">User will be prompted to change on next login.</div>
             </div>
             <div style="display:flex; justify-content:flex-end; gap:8px;">
                 <button type="button" class="btn btn-outline" onclick="closeResetModal()">Cancel</button>
@@ -485,7 +582,7 @@
                 const isEnabled = activeSet.has(s.id);
                 if (isEnabled) {
                     html += `
-                        <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.4); color:#34d399; padding:5px 10px; border-radius:6px; font-size:12px; font-weight:600;" title="Managed by platform owner">
+                        <div style="display:inline-flex; align-items:center; gap:6px; background:var(--status-success-bg); border:1px solid var(--status-success); color:var(--status-success); padding:5px 10px; border-radius:6px; font-size:12px; font-weight:600;" title="Managed by platform owner">
                             <span>${s.icon}</span>
                             <span>${s.label}</span>
                             <span style="font-size:10px; opacity:0.85;">✓</span>
@@ -493,7 +590,7 @@
                     `;
                 } else {
                     html += `
-                        <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(51,65,85,0.4); border:1px solid rgba(71,85,105,0.4); color:var(--text-muted); padding:5px 10px; border-radius:6px; font-size:12px; font-weight:500;" title="Managed by platform owner">
+                        <div style="display:inline-flex; align-items:center; gap:6px; background:var(--bg-surface); border:1px solid var(--border-color); color:var(--text-muted); padding:5px 10px; border-radius:6px; font-size:12px; font-weight:500;" title="Managed by platform owner">
                             <span>${s.icon}</span>
                             <span>${s.label}</span>
                             <span style="font-size:10px; opacity:0.6;">–</span>
@@ -502,7 +599,7 @@
                 }
             });
 
-            html += `<span style="font-size:11px; color:#94a3b8; margin-left:4px;">(Managed by platform owner)</span>`;
+            html += `<span style="font-size:11px; color:var(--text-muted); margin-left:4px;">(Managed by platform owner)</span>`;
             container.innerHTML = html;
         }
 
@@ -517,24 +614,24 @@
             if (progressBadge) {
                 if (completedCount === items.length && items.length > 0) {
                     progressBadge.textContent = `All steps completed (${completedCount}/${items.length})`;
-                    progressBadge.style.background = 'rgba(16,185,129,0.2)';
-                    progressBadge.style.color = '#34d399';
-                    progressBadge.style.border = '1px solid rgba(16,185,129,0.4)';
+                    progressBadge.style.background = 'var(--status-success-bg)';
+                    progressBadge.style.color = 'var(--status-success)';
+                    progressBadge.style.border = '1px solid var(--status-success)';
                 } else {
                     progressBadge.textContent = `${completedCount} of ${items.length} completed`;
-                    progressBadge.style.background = 'rgba(37,99,235,0.2)';
-                    progressBadge.style.color = '#60a5fa';
-                    progressBadge.style.border = '1px solid rgba(37,99,235,0.4)';
+                    progressBadge.style.background = 'var(--status-info-bg)';
+                    progressBadge.style.color = 'var(--status-info)';
+                    progressBadge.style.border = '1px solid var(--status-info)';
                 }
             }
 
             itemsContainer.innerHTML = items.map(item => {
                 const tickIcon = item.completed
-                    ? `<span style="color:#10b981; font-weight:bold; font-size:14px; background:rgba(16,185,129,0.2); width:20px; height:20px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;">✓</span>`
-                    : `<span style="color:var(--text-muted); font-size:14px; border:1.5px solid var(--border-color); width:18px; height:18px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;">○</span>`;
+                    ? `<span style="color:var(--status-success); font-weight:bold; font-size:14px; background:var(--status-success-bg); width:20px; height:20px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">✓</span>`
+                    : `<span style="color:var(--text-muted); font-size:14px; border:1.5px solid var(--border-color); width:18px; height:18px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">○</span>`;
 
                 const borderStyle = item.completed
-                    ? 'border:1px solid rgba(16,185,129,0.3); background:rgba(16,185,129,0.06);'
+                    ? 'border:1px solid var(--status-success); background:var(--status-success-bg);'
                     : 'border:1px solid var(--border-color); background:var(--bg-card);';
 
                 return `
@@ -542,7 +639,7 @@
                         <div style="display:flex; align-items:flex-start; gap:10px;">
                             ${tickIcon}
                             <div>
-                                <div style="font-size:13px; font-weight:600; color:${item.completed ? '#f1f5f9' : '#e2e8f0'}; text-decoration:${item.completed ? 'none' : 'none'};">
+                                <div style="font-size:13px; font-weight:600; color:var(--text-main);">
                                     ${item.title}
                                 </div>
                                 <div style="font-size:11px; color:var(--text-muted); margin-top:3px; line-height:1.3;">
@@ -550,7 +647,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div style="margin-top:10px; display:flex; justify-content:flex-end; align-items:center; gap:4px; font-size:11px; font-weight:600; color:${item.completed ? '#10b981' : '#60a5fa'};">
+                        <div style="margin-top:10px; display:flex; justify-content:flex-end; align-items:center; gap:4px; font-size:11px; font-weight:600; color:${item.completed ? 'var(--status-success)' : 'var(--status-info)'};">
                             <span>${item.completed ? 'Completed' : 'Configure →'}</span>
                         </div>
                     </a>
@@ -686,7 +783,7 @@
                     <tr>
                         <td><strong>${g.unanswered_query}</strong></td>
                         <td><span class="badge badge-amber">${g.last_occurred_channel}</span></td>
-                        <td><span style="color:#f87171;">${Math.round((g.confidence_score || 0.2) * 100)}%</span></td>
+                        <td><span style="color:var(--status-danger);">${Math.round((g.confidence_score || 0.2) * 100)}%</span></td>
                         <td><span class="badge badge-red">${g.status || 'unresolved'}</span></td>
                     </tr>
                 `).join("");
@@ -710,6 +807,9 @@
         // Custom High-DPI Charts
         function drawCharts(data) {
             if (!data) return;
+            const isLight = document.documentElement.getAttribute("data-theme") === "light";
+            const chartTextMain = isLight ? "#141720" : "#ffffff";
+            const chartTextMuted = isLight ? "#525968" : "#94a3b8";
 
             // 1. Calls Donut
             const c1 = document.getElementById("chart-calls-donut");
@@ -746,7 +846,7 @@
                     angle += a;
                 });
 
-                ctx.fillStyle = "#fff";
+                ctx.fillStyle = chartTextMain;
                 ctx.font = "bold 16px Inter";
                 ctx.textAlign = "center";
                 ctx.fillText(`${data.calls.ai_resolution_rate}%`, cx, cy + 5);
@@ -755,7 +855,7 @@
                 slices.forEach(s => {
                     ctx.fillStyle = s.color;
                     ctx.fillRect(legX, h - 20, 10, 10);
-                    ctx.fillStyle = "#94a3b8";
+                    ctx.fillStyle = chartTextMuted;
                     ctx.font = "11px Inter";
                     ctx.textAlign = "left";
                     ctx.fillText(`${s.label}: ${s.val}`, legX + 14, h - 11);
@@ -785,12 +885,12 @@
                     ctx.fillStyle = "#6366f1";
                     ctx.fillRect(x, h - 35 - barH, barWidth, barH);
 
-                    ctx.fillStyle = "#94a3b8";
+                    ctx.fillStyle = chartTextMuted;
                     ctx.font = "10px Inter";
                     ctx.textAlign = "center";
                     ctx.fillText(c.category.slice(0, 7), x + barWidth / 2, h - 16);
 
-                    ctx.fillStyle = "#fff";
+                    ctx.fillStyle = chartTextMain;
                     ctx.fillText(c.count, x + barWidth / 2, h - 40 - barH);
                 });
             }
@@ -830,7 +930,7 @@
                     angle += a;
                 });
 
-                ctx.fillStyle = "#fff";
+                ctx.fillStyle = chartTextMain;
                 ctx.font = "bold 15px Inter";
                 ctx.textAlign = "center";
                 ctx.fillText(`${total}`, cx, cy + 5);
@@ -839,7 +939,7 @@
                 slices.forEach(s => {
                     ctx.fillStyle = s.color;
                     ctx.fillRect(legX, h - 20, 10, 10);
-                    ctx.fillStyle = "#94a3b8";
+                    ctx.fillStyle = chartTextMuted;
                     ctx.font = "11px Inter";
                     ctx.textAlign = "left";
                     ctx.fillText(`${s.label}: ${s.val}`, legX + 14, h - 11);
@@ -1127,13 +1227,156 @@
 
         
 
+        function _escOrg(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+
+        function openPrintableReport(e, href) {
+            if (e) e.preventDefault();
+            try {
+                const access_token = sessionStorage.getItem('access_token');
+                const user = sessionStorage.getItem('user');
+                if (access_token && user) {
+                    localStorage.setItem('_helix_print_handoff', JSON.stringify({
+                        access_token,
+                        token: sessionStorage.getItem('token') || access_token,
+                        user,
+                        login_url: sessionStorage.getItem('login_url') || '/login',
+                        ts: Date.now()
+                    }));
+                }
+            } catch (_) {}
+            window.open(href, '_blank');
+            return false;
+        }
+
+        function applyOrgReportFilter() {
+            const s = document.getElementById('orgStart').value;
+            const e = document.getElementById('orgEnd').value;
+            const p = new URLSearchParams();
+            if (s) p.append('start_date', s);
+            if (e) p.append('end_date', e);
+            document.getElementById('orgPrintableLink').href = `/reports/printable?${p.toString()}`;
+            loadOrgAdminReports();
+        }
+
+        async function downloadOrgCsv(kind) {
+            const s = document.getElementById('orgStart').value;
+            const e = document.getElementById('orgEnd').value;
+            const p = new URLSearchParams();
+            if (s) p.append('start_date', s);
+            if (e) p.append('end_date', e);
+            const res = await fetch(`/api/v1/reports/export/${kind}?${p.toString()}`, {
+                headers: { 'Authorization': `Bearer ${currentAuthToken}` }
+            });
+            if (!res.ok) return;
+            const blob = await res.blob();
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${kind}_report.csv`;
+            a.click();
+        }
+
+        async function loadOrgAdminReports() {
+            const s = document.getElementById('orgStart').value;
+            const e = document.getElementById('orgEnd').value;
+            const p = new URLSearchParams();
+            if (s) p.append('start_date', s);
+            if (e) p.append('end_date', e);
+            const res = await fetch(`/api/v1/reports/org-trends?${p.toString()}`, {
+                headers: { 'Authorization': `Bearer ${currentAuthToken}` }
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            const rep = data.comprehensive;
+
+            document.getElementById('orgRepKpis').innerHTML = [
+                { label: 'CONTAINMENT', val: `${rep.calls.ai_resolution_rate}%`, sub: `${rep.calls.ai_answered} of ${rep.calls.total_calls} calls handled by AI` },
+                { label: 'SLA COMPLIANCE', val: `${rep.tickets.sla_compliance_rate_percent}%`, sub: `${rep.tickets.resolved_tickets + rep.tickets.closed_tickets} resolved or closed` },
+                { label: 'AVG. HANDLE', val: `${Math.round(rep.calls.avg_handle_duration_seconds)}s`, sub: `average handle duration` },
+                { label: 'CONVERSATIONS', val: `${rep.calls.total_calls + rep.chat_activity.total_chat_sessions}`, sub: `${rep.chat_activity.total_chat_sessions} chat & WhatsApp threads` },
+            ].map(k => `<div class="helix-kpi-card"><div class="helix-kpi-label">${k.label}</div><div class="helix-kpi-val">${k.val}</div><div class="helix-kpi-sub">${_escOrg(k.sub)}</div></div>`).join('');
+
+            const days = data.daily_7d || [];
+            const maxBar = Math.max(1, ...days.map(d => Math.max(d.calls, d.tickets)));
+            document.getElementById('org7dChart').innerHTML = days.map(d => {
+                const cH = d.calls ? Math.max(12, Math.round((d.calls / maxBar) * 130)) : 2;
+                const tH = d.tickets ? Math.max(12, Math.round((d.tickets / maxBar) * 130)) : 2;
+                return `
+                  <div class="rep-day-col">
+                    <div class="rep-bars">
+                      <div class="rep-bar-calls" style="height:${cH}px;" title="${d.calls} calls"></div>
+                      <div class="rep-bar-tickets" style="height:${tH}px;" title="${d.tickets} tickets"></div>
+                    </div>
+                    <div style="font-size:11px;color:var(--muted-foreground);">${_escOrg(d.label)}</div>
+                  </div>
+                `;
+            }).join('');
+
+            function progCard(title, rows) {
+                const maxV = Math.max(1, ...rows.map(r => r[1]));
+                return `
+                  <section class="helix-card">
+                    <h2 class="helix-section-title">${_escOrg(title)}</h2>
+                    ${!rows.length ? '<div style="font-size:12px;color:var(--muted-foreground);">No records</div>' : rows.map(([lbl, val]) => `
+                      <div style="margin-bottom:10px;">
+                        <div style="display:flex;justify-content:space-between;font-size:12px;"><span>${_escOrg(lbl)}</span><strong>${val}</strong></div>
+                        <div class="rep-prog-track"><div class="rep-prog-fill" style="width:${Math.round((val / maxV) * 100)}%;"></div></div>
+                      </div>
+                    `).join('')}
+                  </section>
+                `;
+            }
+
+            const chanRows = Object.entries(data.by_channel || {});
+            const callRows = [
+                ['Contained', rep.calls.ai_answered],
+                ['Escalated', rep.calls.transferred],
+                ['Abandoned', rep.calls.abandoned],
+            ];
+            const tktStatusRows = Object.entries(data.ticket_statuses || {}).filter(([,v]) => v > 0);
+            const tktCatRows = (rep.top_complaints.by_category || []).map(c => [c.category, c.count]);
+
+            document.getElementById('orgBreakdowns').innerHTML =
+                progCard('By channel', chanRows) +
+                progCard('Call outcomes', callRows) +
+                progCard('Ticket status', tktStatusRows) +
+                progCard('Ticket category', tktCatRows);
+
+            const gaps = (rep.kb_gaps && rep.kb_gaps.unanswered_questions) || [];
+            document.getElementById('orgRepGaps').innerHTML = !gaps.length
+                ? '<div class="helix-empty">No unanswered questions logged.</div>'
+                : gaps.slice(0, 6).map(g => `<div class="helix-list-item"><div><strong>${_escOrg(g.unanswered_query)}</strong><div style="font-size:11px;color:var(--muted-foreground);">${_escOrg(g.last_occurred_channel)} · ${_escOrg(g.status)}</div></div></div>`).join('');
+
+            document.getElementById('orgRepCampaigns').innerHTML = `
+              <div class="helix-list-item"><span>Total campaigns</span><strong>${rep.campaigns.total_campaigns}</strong></div>
+              <div class="helix-list-item"><span>Delivered / Answered</span><strong>${rep.campaigns.delivered + rep.campaigns.answered} / ${rep.campaigns.dispatched}</strong></div>
+              <div class="helix-list-item"><span>Opted out (blocked)</span><strong>${rep.campaigns.skipped_opt_out}</strong></div>
+              <div class="helix-list-item"><span>AI minutes used</span><strong>${rep.usage.ai_minutes_used} / ${rep.usage.ai_minutes_quota}</strong></div>
+            `;
+        }
+
         window.addEventListener("DOMContentLoaded", () => {
+            const u = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+            if (u && u.role === 'org_admin') {
+                document.documentElement.setAttribute('data-org-admin-reports', '1');
+                document.getElementById('legacyReportsWrap').style.display = 'none';
+                document.getElementById('orgAdminReportsWrap').style.display = 'block';
+                const now = new Date();
+                const past = new Date();
+                past.setDate(now.getDate() - 30);
+                document.getElementById('orgEnd').value = now.toISOString().split('T')[0];
+                document.getElementById('orgStart').value = past.toISOString().split('T')[0];
+                loadOrgAdminReports();
+                return;
+            }
             setPreset('30d');
             authenticateAndLoad();
-            
-            
         });
         window.addEventListener("resize", () => drawCharts(reportData));
+        new MutationObserver(() => {
+            if (reportData) drawCharts(reportData);
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     </script>
 </body>
 </html>

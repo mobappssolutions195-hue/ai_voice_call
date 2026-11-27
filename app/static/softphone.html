@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Softphone · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1100px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Softphone</h1>
+        <p class="helix-page-sub" id="softphoneLineStats">Loading softphone status…</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <label style="display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);padding:8px 14px;border-radius:999px;cursor:pointer;font-size:13px;font-weight:600;">
+          <input type="checkbox" id="takingCallsToggle" />
+          <span id="takingCallsLabel">Off duty</span>
+        </label>
+        <a href="/demo/call?v=2" class="helix-btn-ghost">Open demo dialler</a>
+      </div>
+    </div>
+
+    <div id="offDutyWarning" class="helix-card" style="display:none;margin-bottom:18px;border-color:var(--status-warning);background:var(--status-warning-bg);color:var(--status-warning);font-size:13px;">
+      You are off duty. Turn on “Taking calls” so transfers can be offered to you; calls only go to available agents.
+    </div>
+
+    <div class="helix-two-col">
+      <section class="helix-card">
+        <h2 class="helix-section-title">Waiting for a human</h2>
+        <div id="waitingCalls"><div class="helix-empty">Loading…</div></div>
+      </section>
+
+      <section class="helix-card">
+        <h2 class="helix-section-title">Calls in progress</h2>
+        <div id="inProgressCalls"><div class="helix-empty">Loading…</div></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    async function loadSoftphone() {
+      const res = await fetch('/api/v1/queues/softphone');
+      if (!res.ok) return;
+      const d = await res.json();
+      const toggle = document.getElementById('takingCallsToggle');
+      const label = document.getElementById('takingCallsLabel');
+      const warn = document.getElementById('offDutyWarning');
+      toggle.checked = !!d.taking_calls;
+      label.textContent = d.taking_calls ? 'Taking calls' : 'Off duty';
+      warn.style.display = d.taking_calls ? 'none' : 'block';
+      document.getElementById('softphoneLineStats').textContent =
+        `${d.agents_available} agent${d.agents_available === 1 ? '' : 's'} available · ${d.active_lines}/${d.max_lines} lines`;
+
+      document.getElementById('waitingCalls').innerHTML = !d.waiting_calls.length
+        ? '<div class="helix-empty">No callers waiting. Trigger a transfer via the <a href="/demo/call" style="color:var(--primary);">demo dialler</a>.</div>'
+        : d.waiting_calls.map(c => `
+          <div class="helix-list-item">
+            <div>
+              <div style="font-weight:600;">${esc(c.customer_name)} · ${esc(c.caller_number)}</div>
+              <div style="font-size:12px;color:var(--muted-foreground);">${esc(c.department_queue_name || 'General')} ${c.ticket_number ? '· ' + esc(c.ticket_number) : ''}</div>
+            </div>
+            <button type="button" class="helix-btn-primary" style="padding:6px 12px;font-size:12px;" onclick="acceptCall('${esc(c.id)}')">Accept</button>
+          </div>
+        `).join('');
+
+      document.getElementById('inProgressCalls').innerHTML = !d.calls_in_progress.length
+        ? '<div class="helix-empty">No active calls in progress.</div>'
+        : d.calls_in_progress.map(c => `
+          <div class="helix-list-item">
+            <div>
+              <div style="font-weight:600;">${esc(c.customer_name)} · ${esc(c.caller_number)}</div>
+              <div style="font-size:12px;color:var(--muted-foreground);">${esc(c.call_sid)} ${c.ticket_number ? '· ' + esc(c.ticket_number) : ''}</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              ${c.ticket_id ? `<a href="/tickets/${esc(c.ticket_id)}" class="helix-btn-ghost" style="padding:5px 10px;font-size:12px;">Ticket</a>` : ''}
+              <button type="button" class="helix-btn-ghost" style="padding:5px 10px;font-size:12px;" onclick="endCall('${esc(c.id)}')">End</button>
+            </div>
+          </div>
+        `).join('');
+    }
+
+    document.getElementById('takingCallsToggle').addEventListener('change', async (e) => {
+      const status = e.target.checked ? 'available' : 'busy';
+      await fetch('/api/v1/workspace/agent-status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ presence_status: status }),
+      });
+      loadSoftphone();
+    });
+
+    async function acceptCall(callId) {
+      await fetch(`/api/v1/voice/queue/${callId}/accept`, { method: 'POST' });
+      loadSoftphone();
+    }
+
+    async function endCall(callId) {
+      await fetch(`/api/v1/voice/call/${callId}/end`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ duration_seconds: 120, outcome: 'transferred' }),
+      });
+      loadSoftphone();
+    }
+
+    loadSoftphone();
+  </script>
+</body>
+</html>
+

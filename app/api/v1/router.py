@@ -16,6 +16,12 @@ from app.api.v1.endpoints import (
     admin_console,
     agent_workspace,
     navigation,
+    customers,
+    queues,
+    whatsapp,
+    templates_consents,
+    routing,
+    audit,
 )
 
 api_router = APIRouter()
@@ -35,3 +41,10 @@ api_router.include_router(campaigns.router, prefix="/campaigns", tags=["Outbound
 api_router.include_router(reports.router, prefix="/reports", tags=["Reporting & Operational Analytics"])
 api_router.include_router(admin_console.router, prefix="/admin", tags=["Platform Owner Administration Console"])
 api_router.include_router(agent_workspace.router, prefix="/workspace", tags=["Agent Workspace & Supervisor Operations"])
+api_router.include_router(customers.router, prefix="/customers", tags=["Customers Directory"])
+api_router.include_router(queues.router, prefix="/queues", tags=["Dashboard & Supervisor Queue Monitor"])
+api_router.include_router(whatsapp.router, prefix="/whatsapp", tags=["WhatsApp Inbox & Webhook Simulator"])
+api_router.include_router(templates_consents.templates_router, prefix="/templates", tags=["WhatsApp Templates"])
+api_router.include_router(templates_consents.consents_router, prefix="/consents", tags=["Customer Opt-in & Consents"])
+api_router.include_router(routing.router, prefix="/routing", tags=["Call Routing, IVR, Holidays & Voicemail"])
+api_router.include_router(audit.router, prefix="/audit", tags=["Organisation Audit Log"])

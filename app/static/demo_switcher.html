@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Choose a workspace · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <style>
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--header-bg);
+      backdrop-filter: blur(24px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    main {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 40px 24px 72px;
+    }
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+    h1.display-title {
+      font-size: 36px;
+      line-height: 40px;
+      margin: 0 0 10px;
+    }
+    .subtitle {
+      color: var(--muted-foreground);
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 720px;
+      margin: 0 0 24px;
+    }
+    .selection-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .selection-text { font-size: 13px; color: var(--muted-foreground); }
+    .selection-text strong { color: var(--foreground); font-weight: 600; }
+    .btn-continue {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: none;
+      background: var(--primary);
+      color: var(--primary-foreground);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-continue:disabled { opacity: 0.5; cursor: not-allowed; }
+    .org-section { margin-bottom: 32px; }
+    .org-heading {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted-foreground);
+      margin: 0 0 12px;
+    }
+    .persona-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .persona-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      min-height: 101px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      color: var(--foreground);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .persona-card:hover { background: var(--card-elevated); border-color: var(--muted-foreground); }
+    .persona-card.selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+    .persona-name { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .persona-title { font-size: 13px; color: var(--muted-foreground); }
+    .error-banner {
+      background: var(--status-danger-bg);
+      border: 1px solid var(--status-danger);
+      color: var(--status-danger);
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      margin-bottom: 20px;
+      display: none;
+    }
+    @media (max-width: 768px) {
+      header { padding: 12px 16px; }
+      main { padding: 28px 16px 56px; }
+      .persona-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <a href="/" class="helix-brand"><span class="helix-brand-dot"></span>Helix</a>
+      <span class="helix-badge">Demo workspace</span>
+    </div>
+    <div class="header-right">
+      <button type="button" class="helix-btn-ghost" data-helix-theme-toggle onclick="window.HelixTheme && window.HelixTheme.toggleTheme()"></button>
+      <a href="/login" class="helix-btn-ghost">Email sign in</a>
+    </div>
+  </header>
+  <main>
+    <div class="eyebrow">Demo identity switcher</div>
+    <h1 class="display-title">Who are you signing in as?</h1>
+    <p class="subtitle">
+      One workspace, every role. Pick a persona to see exactly what that person sees:
+      an organisation admin sees their own knowledge, customers and tickets, a supervisor monitors live queues, and an agent gets the softphone and inbox.
+    </p>
+
+    <div id="errorBanner" class="error-banner"></div>
+
+    <div class="selection-bar">
+      <div class="selection-text" id="selectionText">Select a persona below to continue.</div>
+      <button class="btn-continue" id="continueBtn" disabled>Continue</button>
+    </div>
+
+    <div id="orgContainer"></div>
+  </main>
+
+  <script src="/static/helix-shell.js"></script>
+  <script>
+    const ROLE_LABELS = {
+      org_admin: 'ORG ADMIN',
+      supervisor: 'SUPERVISOR',
+      agent: 'AGENT'
+    };
+    const ROLE_HOME = {
+      org_admin: '/dashboard',
+      supervisor: '/queues',
+      agent: '/softphone'
+    };
+
+    let selectedPersona = null;
+
+    function showError(msg) {
+      const el = document.getElementById('errorBanner');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function selectPersona(persona, cardEl) {
+      selectedPersona = persona;
+      document.querySelectorAll('.persona-card').forEach(c => c.classList.remove('selected'));
+      if (cardEl) cardEl.classList.add('selected');
+      document.getElementById('selectionText').innerHTML =
+        `Currently acting as <strong>${persona.full_name}</strong> · ${persona.organisation_name}`;
+      document.getElementById('continueBtn').disabled = false;
+    }
+
+    async function loginAs(persona) {
+      const btn = document.getElementById('continueBtn');
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+      try {
+        const res = await fetch('/api/v1/auth/demo-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: persona.id })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Demo sign in failed.');
+        }
+        sessionStorage.setItem('access_token', data.access_token);
+        sessionStorage.setItem('user', JSON.stringify(data.user));
+        sessionStorage.setItem('login_url', '/app');
+        const target = ROLE_HOME[data.user.role] || '/dashboard';
+        window.location.href = target;
+      } catch (err) {
+        showError(err.message);
+        btn.disabled = false;
+        btn.textContent = 'Continue';
+      }
+    }
+
+    async function loadPersonas() {
+      try {
+        const res = await fetch('/api/v1/public/demo-personas');
+        if (!res.ok) {
+          throw new Error('Demo workspace is disabled or unavailable.');
+        }
+        const orgs = await res.json();
+        const container = document.getElementById('orgContainer');
+        container.innerHTML = '';
+
+        let firstPersona = null;
+        let firstCard = null;
+
+        orgs.forEach(org => {
+          const section = document.createElement('section');
+          section.className = 'org-section';
+
+          const h2 = document.createElement('h2');
+          h2.className = 'org-heading';
+          h2.textContent = org.name;
+          section.appendChild(h2);
+
+          const grid = document.createElement('div');
+          grid.className = 'persona-grid';
+
+          org.personas.forEach(p => {
+            const card = document.createElement('button');
+            card.type = 'button';
+            card.className = 'persona-card';
+            const badgeClass = p.role === 'org_admin' ? 'helix-badge success' : 'helix-badge';
+            card.innerHTML = `
+              <div>
+                <div class="persona-name"></div>
+                <div class="persona-title"></div>
+              </div>
+              <span class="${badgeClass}">${ROLE_LABELS[p.role] || p.role}</span>
+            `;
+            card.querySelector('.persona-name').textContent = p.full_name;
+            card.querySelector('.persona-title').textContent = p.title;
+            card.addEventListener('click', () => selectPersona(p, card));
+            card.addEventListener('dblclick', () => loginAs(p));
+            grid.appendChild(card);
+
+            if (!firstPersona) {
+              firstPersona = p;
+              firstCard = card;
+            }
+          });
+
+          section.appendChild(grid);
+          container.appendChild(section);
+        });
+
+        if (firstPersona) {
+          selectPersona(firstPersona, firstCard);
+        }
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    document.getElementById('continueBtn').addEventListener('click', () => {
+      if (selectedPersona) loginAs(selectedPersona);
+    });
+
+    loadPersonas();
+  </script>
+</body>
+</html>

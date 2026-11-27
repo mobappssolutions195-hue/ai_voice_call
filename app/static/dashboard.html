@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;" id="dashTitle">Dashboard</h1>
+        <p class="helix-page-sub" id="dashSub">Live tenant overview across calls, conversations, and tickets.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="/queues" class="helix-btn-primary">Queue monitor</a>
+        <a href="/reports" class="helix-btn-ghost">Reports</a>
+      </div>
+    </div>
+
+    <div class="helix-kpi-grid" id="kpiGrid"></div>
+
+    <div class="helix-two-col">
+      <section class="helix-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h2 class="helix-section-title" style="margin:0;">Recent conversations</h2>
+          <a href="/whatsapp" style="font-size:12px;color:var(--primary);text-decoration:none;">View inbox &rarr;</a>
+        </div>
+        <div id="recentConvs"><div class="helix-empty">Loading…</div></div>
+      </section>
+
+      <section class="helix-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h2 class="helix-section-title" style="margin:0;">Latest tickets</h2>
+          <a href="/tickets" style="font-size:12px;color:var(--primary);text-decoration:none;">All tickets &rarr;</a>
+        </div>
+        <div id="latestTickets"><div class="helix-empty">Loading…</div></div>
+      </section>
+    </div>
+
+    <section class="helix-card">
+      <h2 class="helix-section-title">Quick links</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;">
+        <a href="/tickets" class="helix-btn-ghost">Tickets</a>
+        <a href="/customers" class="helix-btn-ghost">Customers</a>
+        <a href="/calls" class="helix-btn-ghost">Call history</a>
+        <a href="/queues" class="helix-btn-ghost">Queue monitor</a>
+        <a href="/demo/call?v=2" class="helix-btn-ghost">Voice simulator</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function fmtDuration(sec) {
+      sec = Number(sec || 0);
+      if (sec < 60) return sec + 's';
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return m + 'm ' + s + 's';
+    }
+    async function loadDashboard() {
+      const res = await fetch('/api/v1/queues/dashboard');
+      if (!res.ok) return;
+      const d = await res.json();
+      const k = d.kpis;
+      document.getElementById('dashSub').textContent = `${d.organisation_name} · average handle ${fmtDuration(k.avg_handle_seconds)}`;
+      const cards = [
+        { label: 'OPEN TICKETS', val: k.open_tickets, sub: `${k.urgent_tickets} urgent / breached` },
+        { label: 'CONTAINMENT', val: `${k.containment_percent}%`, sub: 'resolved without a human' },
+        { label: 'CALLS TODAY', val: k.calls_today, sub: `${k.total_calls} recorded in total` },
+        { label: 'UNANSWERED', val: k.unanswered_count, sub: 'questions the AI could not answer' },
+        { label: 'LIVE CONVERSATIONS', val: k.live_conversations, sub: 'active web & WhatsApp threads' },
+        { label: 'WAITING FOR A HUMAN', val: k.waiting_for_human, sub: 'queued or escalated' },
+        { label: 'CUSTOMERS', val: k.customers_count, sub: 'directory records' },
+        { label: 'PUBLISHED ANSWERS', val: k.published_kb_count, sub: `${k.agents_online}/${k.agents_total} agents online` },
+      ];
+      document.getElementById('kpiGrid').innerHTML = cards.map(c => `
+        <div class="helix-kpi-card">
+          <div class="helix-kpi-label">${esc(c.label)}</div>
+          <div class="helix-kpi-val">${esc(c.val)}</div>
+          <div class="helix-kpi-sub">${esc(c.sub)}</div>
+        </div>
+      `).join('');
+
+      const convEl = document.getElementById('recentConvs');
+      if (!d.recent_conversations.length) {
+        convEl.innerHTML = '<div class="helix-empty">No conversations yet — start one from the web chatbot or softphone.</div>';
+      } else {
+        convEl.innerHTML = d.recent_conversations.map(c => `
+          <div class="helix-list-item">
+            <div style="min-width:0;">
+              <div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.customer_name)}</div>
+              <div style="font-size:12px;color:var(--muted-foreground);">${esc(c.channel)} ${c.ticket_number ? '· ' + esc(c.ticket_number) : ''}</div>
+            </div>
+            <span class="helix-badge ${c.status === 'ESCALATED' ? 'danger' : 'success'}">${esc(c.status)}</span>
+          </div>
+        `).join('');
+      }
+
+      const tktEl = document.getElementById('latestTickets');
+      if (!d.latest_tickets.length) {
+        tktEl.innerHTML = '<div class="helix-empty">No tickets logged yet.</div>';
+      } else {
+        tktEl.innerHTML = d.latest_tickets.map(t => `
+          <a href="/tickets/${esc(t.id)}" class="helix-list-item" style="text-decoration:none;color:inherit;">
+            <div style="min-width:0;">
+              <div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t.ticket_number)} · ${esc(t.subject)}</div>
+              <div style="font-size:12px;color:var(--muted-foreground);">${esc(t.customer_name)} · ${esc(t.priority)}</div>
+            </div>
+            <span class="helix-badge ${t.is_sla_breached || t.status === 'Escalated' ? 'danger' : (t.status === 'Resolved' || t.status === 'Closed' ? 'success' : 'info')}">${esc(t.status)}</span>
+          </a>
+        `).join('');
+      }
+    }
+    loadDashboard();
+  </script>
+</body>
+</html>
+

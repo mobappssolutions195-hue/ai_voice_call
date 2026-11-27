@@ -10,6 +10,7 @@ from app.core.config import settings
 
 from app.core.database import get_db
 from app.models.organisation import Organisation, OrganisationStatus
+from app.models.user import User, UserRole
 
 router = APIRouter()
 
@@ -121,4 +122,94 @@ def get_org_branding(slug: str, db: Session = Depends(get_db)):
         primary_color=branding.get("primary_color") or branding.get("primaryColor") or branding.get("colour"),
         demo_mode=settings.DEMO_MODE,
     )
+
+
+class DemoPersonaItem(BaseModel):
+    id: str
+    full_name: str
+    title: str
+    role: str
+    presence_status: str
+    organisation_id: str
+    organisation_name: str
+    organisation_slug: str
+
+
+class DemoOrganisationPersonas(BaseModel):
+    id: str
+    name: str
+    slug: str
+    personas: List[DemoPersonaItem]
+
+
+@router.get(
+    "/demo-personas",
+    response_model=List[DemoOrganisationPersonas],
+    summary="List demo organisations and personas for /app switcher (DEMO_MODE=true only)",
+)
+def list_demo_personas(db: Session = Depends(get_db)):
+    import os
+    is_demo = settings.DEMO_MODE or os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes")
+    if not is_demo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Demo workspace is disabled.",
+        )
+
+    orgs = (
+        db.query(Organisation)
+        .filter(
+            Organisation.show_in_demo_switcher == True,
+            Organisation.is_active == True,
+            Organisation.status != OrganisationStatus.SUSPENDED.value,
+        )
+        .order_by(Organisation.name.asc())
+        .all()
+    )
+
+    role_order = {
+        UserRole.ORG_ADMIN.value: 0,
+        UserRole.SUPERVISOR.value: 1,
+        UserRole.AGENT.value: 2,
+    }
+    default_titles = {
+        UserRole.ORG_ADMIN.value: "Organisation Admin",
+        UserRole.SUPERVISOR.value: "Supervisor",
+        UserRole.AGENT.value: "Agent",
+    }
+
+    result: List[DemoOrganisationPersonas] = []
+    for org in orgs:
+        users = (
+            db.query(User)
+            .filter(
+                User.organisation_id == org.id,
+                User.is_active == True,
+                User.role != UserRole.PLATFORM_OWNER.value,
+            )
+            .all()
+        )
+        users.sort(key=lambda u: (role_order.get(u.role, 99), (u.full_name or "").lower()))
+        personas = [
+            DemoPersonaItem(
+                id=u.id,
+                full_name=u.full_name or u.email,
+                title=(u.permissions or {}).get("title") or default_titles.get(u.role, u.role),
+                role=u.role,
+                presence_status=u.presence_status,
+                organisation_id=org.id,
+                organisation_name=org.name,
+                organisation_slug=org.slug,
+            )
+            for u in users
+        ]
+        result.append(
+            DemoOrganisationPersonas(
+                id=org.id,
+                name=org.name,
+                slug=org.slug,
+                personas=personas,
+            )
+        )
+    return result
 

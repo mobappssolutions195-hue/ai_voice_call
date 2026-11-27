@@ -27,7 +27,11 @@ from app.models.campaign import (
     CampaignStatus,
     ChannelType,
     ContactStatus,
+    TenantOptOut,
 )
+from app.models.customer import Customer, CustomerConsentStatus
+from app.models.whatsapp_template import WhatsAppTemplate
+from app.models.routing import RoutingQueue, IVROption
 from app.models.audit import AuditLog, OrganisationAuditLog
 from app.models.billing import BillingRecord, PaymentStatus, BillingStatus
 from app.models.usage import UsageEvent
@@ -75,4 +79,10 @@ __all__ = [
     "BillingStatus",
     "UsageEvent",
     "OrganisationAlert",
+    "TenantOptOut",
+    "Customer",
+    "CustomerConsentStatus",
+    "WhatsAppTemplate",
+    "RoutingQueue",
+    "IVROption",
 ]

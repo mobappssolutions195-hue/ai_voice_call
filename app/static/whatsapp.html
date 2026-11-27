@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp inbox · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+  <style>
+    .wa-shell { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+    .wa-thread-card {
+      padding: 12px; border: 1px solid var(--border); border-radius: 10px;
+      margin-bottom: 8px; cursor: pointer; background: var(--card-elevated);
+    }
+    .wa-thread-card.active { border-color: var(--primary); background: var(--primary-soft); }
+    .wa-msg-list { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; padding: 14px 0; }
+    .wa-msg { max-width: 80%; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; }
+    .wa-msg.customer { align-self: flex-end; background: var(--primary); color: var(--primary-foreground); }
+    .wa-msg.team { align-self: flex-start; background: var(--card-elevated); border: 1px solid var(--border); }
+    .wa-sim-box {
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      background: var(--card-elevated); margin-top: 12px;
+    }
+    @media (max-width: 900px) { .wa-shell { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">WhatsApp inbox</h1>
+        <p class="helix-page-sub">One shared inbox · 24-hour window enforced on every reply</p>
+      </div>
+    </div>
+
+    <div class="wa-shell">
+      <section class="helix-card">
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;color:var(--muted-foreground);text-transform:uppercase;margin-bottom:12px;">CONVERSATIONS</div>
+        <div id="waThreadList"><div class="helix-empty">Loading…</div></div>
+      </section>
+
+      <section class="helix-card" id="waDetailCard">
+        <div id="waHeader" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--border);">
+          <div>
+            <div style="font-size:15px;font-weight:600;" id="waCustName">Select a conversation</div>
+            <div style="font-size:12px;color:var(--muted-foreground);" id="waCustMeta"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="helix-badge" id="waWindowBadge">—</span>
+            <button type="button" class="helix-btn-ghost" id="handBackBtn" style="padding:6px 12px;font-size:12px;display:none;" onclick="handBackToAI()">Hand back to AI</button>
+          </div>
+        </div>
+
+        <div class="wa-msg-list" id="waMsgList"></div>
+
+        <div style="display:flex;gap:8px;padding-top:10px;border-top:1px solid var(--border);margin-bottom:10px;">
+          <select class="helix-select" id="waTemplateSelect" style="flex:1;">
+            <option value="">Approved template…</option>
+          </select>
+          <button type="button" class="helix-btn-ghost" onclick="sendApprovedTemplate()">Send template</button>
+        </div>
+
+        <div class="wa-sim-box" id="waSimBox" style="display:none;">
+          <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;color:var(--muted-foreground);text-transform:uppercase;margin-bottom:8px;">CLOUD API WEBHOOK SIMULATOR</div>
+          <form id="simForm" style="display:flex;gap:8px;">
+            <input class="helix-input" id="simInput" placeholder="Inbound message from the customer…" required style="flex:1;" />
+            <button type="submit" class="helix-btn-ghost">Deliver</button>
+          </form>
+          <div id="simResult" style="margin-top:8px;font-size:12px;color:var(--status-success);display:none;"></div>
+          <pre id="simPayload" style="display:none;margin:8px 0 0;padding:10px;background:var(--background);border:1px solid var(--border);border-radius:8px;font-size:11px;overflow-x:auto;color:var(--muted-foreground);"></pre>
+        </div>
+
+        <form id="waReplyForm" style="display:flex;gap:8px;margin-top:12px;">
+          <input class="helix-input" id="waReplyInput" placeholder="Reply on WhatsApp…" style="flex:1;" />
+          <button type="submit" class="helix-btn-primary" id="waReplyBtn">&#10148;</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    const currentUser = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+    if (currentUser.role === 'org_admin' || currentUser.role === 'platform_owner') {
+      document.getElementById('waSimBox').style.display = 'block';
+    }
+
+    let threads = [];
+    let selectedId = null;
+
+    async function loadTemplates() {
+      const res = await fetch('/api/v1/templates/');
+      if (!res.ok) return;
+      const tpls = (await res.json()).filter(t => t.status === 'APPROVED');
+      document.getElementById('waTemplateSelect').innerHTML =
+        '<option value="">Approved template…</option>' +
+        tpls.map(t => `<option value="${esc(t.name)}">${esc(t.name)} · ${esc(t.body.slice(0, 50))}</option>`).join('');
+    }
+
+    async function loadThreads() {
+      const res = await fetch('/api/v1/whatsapp/threads');
+      if (!res.ok) return;
+      threads = await res.json();
+      if (!selectedId && threads.length) selectedId = threads[0].id;
+      renderList();
+      renderDetail();
+    }
+
+    function renderList() {
+      const el = document.getElementById('waThreadList');
+      if (!threads.length) {
+        el.innerHTML = '<div class="helix-empty">No WhatsApp threads yet.</div>';
+        return;
+      }
+      el.innerHTML = threads.map(t => `
+        <div class="wa-thread-card ${t.id === selectedId ? 'active' : ''}" onclick="selectThread('${esc(t.id)}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:13px;">${esc(t.customer_name)}</strong>
+            <span style="font-size:11px;color:var(--muted-foreground);">${t.updated_at ? new Date(t.updated_at).toLocaleDateString() : ''}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
+            <span class="helix-badge ${t.status === 'escalated' ? 'danger' : 'success'}">${esc(String(t.status).toUpperCase())}</span>
+            <span style="font-size:11px;color:var(--muted-foreground);">${t.assigned_agent_name ? 'HUMAN' : 'AI'} ${esc(t.ticket_number || '')}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function selectThread(id) {
+      selectedId = id;
+      renderList();
+      renderDetail();
+    }
+
+    function renderDetail() {
+      const t = threads.find(x => x.id === selectedId);
+      if (!t) return;
+      document.getElementById('waCustName').innerHTML =
+        `${esc(t.customer_name)} ${t.assigned_agent_name ? `<span class="helix-badge info" style="margin-left:6px;">${esc(t.assigned_agent_name)}</span>` : ''}`;
+      document.getElementById('waCustMeta').textContent = `${t.customer_phone || ''} ${t.ticket_number ? '· ' + t.ticket_number : ''}`;
+
+      const winBadge = document.getElementById('waWindowBadge');
+      const replyInput = document.getElementById('waReplyInput');
+      const replyBtn = document.getElementById('waReplyBtn');
+      if (t.within_24h) {
+        winBadge.className = 'helix-badge success';
+        winBadge.textContent = '24h window open';
+        replyInput.disabled = false;
+        replyBtn.disabled = false;
+        replyInput.placeholder = 'Reply on WhatsApp…';
+      } else {
+        winBadge.className = 'helix-badge danger';
+        winBadge.textContent = 'template only';
+        replyInput.disabled = true;
+        replyBtn.disabled = true;
+        replyInput.placeholder = 'Use an approved template';
+      }
+      document.getElementById('handBackBtn').style.display = t.status === 'escalated' || t.assigned_agent_id ? 'inline-flex' : 'none';
+
+      const msgEl = document.getElementById('waMsgList');
+      msgEl.innerHTML = (t.messages || []).map(m => {
+        const isCust = m.sender === 'customer';
+        return `<div class="wa-msg ${isCust ? 'customer' : 'team'}"><div>${esc(m.content)}</div><div style="font-size:10px;opacity:0.75;margin-top:4px;">${esc(m.sender)}</div></div>`;
+      }).join('');
+      msgEl.scrollTop = msgEl.scrollHeight;
+    }
+
+    async function sendApprovedTemplate() {
+      const tpl = document.getElementById('waTemplateSelect').value;
+      if (!selectedId || !tpl) return;
+      const res = await fetch(`/api/v1/whatsapp/threads/${selectedId}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ template_name: tpl }),
+      });
+      if (res.ok) await loadThreads();
+    }
+
+    async function handBackToAI() {
+      if (!selectedId) return;
+      const res = await fetch(`/api/v1/whatsapp/threads/${selectedId}/handback-ai`, { method: 'POST' });
+      if (res.ok) await loadThreads();
+    }
+
+    document.getElementById('waReplyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('waReplyInput');
+      const content = input.value.trim();
+      if (!selectedId || !content) return;
+      input.value = '';
+      const res = await fetch(`/api/v1/whatsapp/threads/${selectedId}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      });
+      if (res.ok) await loadThreads();
+    });
+
+    document.getElementById('simForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('simInput');
+      const content = input.value.trim();
+      if (!content) return;
+      input.value = '';
+      const res = await fetch('/api/v1/whatsapp/simulate-inbound', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: selectedId, content }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        const rEl = document.getElementById('simResult');
+        rEl.style.display = 'block';
+        rEl.textContent = `Delivered · ${d.ai_replies} AI reply`;
+        const pEl = document.getElementById('simPayload');
+        pEl.style.display = 'block';
+        pEl.textContent = JSON.stringify(d.webhook_payload, null, 2);
+        if (d.thread && d.thread.id) selectedId = d.thread.id;
+        await loadThreads();
+      }
+    });
+
+    loadTemplates();
+    loadThreads();
+  </script>
+</body>
+</html>
+

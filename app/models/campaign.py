@@ -2,7 +2,7 @@ import uuid
 from enum import Enum
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from sqlalchemy import String, Text, Integer, Boolean, DateTime, ForeignKey, JSON
+from sqlalchemy import String, Text, Integer, Boolean, DateTime, ForeignKey, JSON, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin, TenantMixin
 
@@ -48,6 +48,12 @@ class Campaign(Base, TimestampMixin, TenantMixin):
 
     # WhatsApp Template metadata
     whatsapp_template_name: Mapped[Optional[str]] = mapped_column(String(100), default="appointment_reminder", nullable=True)
+    template_id: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        ForeignKey("whatsapp_templates.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
 
     # Calling Hours & Timezone (TCPA / Compliance)
     calling_hours_start: Mapped[str] = mapped_column(String(10), default="09:00", nullable=False)
@@ -108,10 +114,12 @@ class CampaignContact(Base, TimestampMixin, TenantMixin):
 
 class TenantOptOut(Base, TimestampMixin, TenantMixin):
     """
-    Tenant-level Opt-Out & Do-Not-Call (DNC) Registry.
-    Guarantees any opted-out phone number is permanently blocked from all campaigns.
+    Tenant-level Opt-Out & Per-Channel Consent Registry (single source of truth).
     """
     __tablename__ = "tenant_opt_outs"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "phone_number", "channel", name="uq_tenant_opt_outs_org_phone_channel"),
+    )
 
     id: Mapped[str] = mapped_column(
         String(36),
@@ -119,4 +127,17 @@ class TenantOptOut(Base, TimestampMixin, TenantMixin):
         default=lambda: str(uuid.uuid4())
     )
     phone_number: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    channel: Mapped[str] = mapped_column(String(20), default="all", nullable=False)
+    opted_in: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    customer_id: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        ForeignKey("customers.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
+    updated_by: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True
+    )
     reason: Mapped[Optional[str]] = mapped_column(String(255), default="Customer requested opt-out (STOP/DNC)")

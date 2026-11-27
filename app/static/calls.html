@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Call history · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Call history</h1>
+        <p class="helix-page-sub" id="callsSummary">Loading calls…</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <select class="helix-select" id="outcomeFilter">
+          <option value="">All outcomes</option>
+          <option value="ai_resolved">Contained (AI resolved)</option>
+          <option value="transferred">Escalated (Transferred)</option>
+          <option value="voicemail">Follow-up / Voicemail</option>
+          <option value="abandoned">Abandoned</option>
+        </select>
+        <a href="/demo/call?v=2" class="helix-btn-primary">Simulate call</a>
+      </div>
+    </div>
+
+    <div class="helix-table-wrap">
+      <table class="helix-table">
+        <thead>
+          <tr>
+            <th>Started</th>
+            <th>Customer</th>
+            <th>Channel</th>
+            <th>Outcome</th>
+            <th>Duration</th>
+            <th>AI min</th>
+            <th>Recording</th>
+            <th>Agent</th>
+            <th>Ticket</th>
+          </tr>
+        </thead>
+        <tbody id="callRows">
+          <tr><td colspan="9" class="helix-empty">Loading calls…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function fmtDur(sec) {
+      sec = Number(sec || 0);
+      if (sec < 60) return sec + 's';
+      return Math.floor(sec / 60) + 'm ' + (sec % 60) + 's';
+    }
+    async function loadCalls() {
+      const outcome = document.getElementById('outcomeFilter').value;
+      const res = await fetch('/api/v1/voice/calls?limit=100' + (outcome ? '&outcome=' + encodeURIComponent(outcome) : ''));
+      if (!res.ok) return;
+      const calls = await res.json();
+      const consentCount = calls.filter(c => c.recording_consent).length;
+      const avgSec = calls.length ? Math.round(calls.reduce((a, c) => a + (c.duration_seconds || 0), 0) / calls.length) : 0;
+      document.getElementById('callsSummary').textContent = `${calls.length} calls · ${consentCount} with recording consent · average ${fmtDur(avgSec)}`;
+
+      const tbody = document.getElementById('callRows');
+      if (!calls.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="helix-empty">No calls recorded.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = calls.map(c => {
+        const started = c.created_at ? new Date(c.created_at).toLocaleString([], { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '—';
+        const outcomeLabel = c.outcome || c.status;
+        const badgeCls = outcomeLabel === 'ai_resolved' ? 'success' : (outcomeLabel === 'transferred' ? 'warning' : 'info');
+        const aiMin = ((c.duration_seconds || 0) / 60).toFixed(1);
+        return `
+          <tr>
+            <td>${esc(started)}</td>
+            <td><strong>${esc(c.customer_name || 'Caller')}</strong><div style="font-size:12px;color:var(--muted-foreground);">${esc(c.caller_number)}</div></td>
+            <td>${esc(c.direction || 'inbound')}</td>
+            <td><span class="helix-badge ${badgeCls}">${esc(outcomeLabel)}</span></td>
+            <td>${fmtDur(c.duration_seconds)}</td>
+            <td>${aiMin}m</td>
+            <td>${c.recording_consent ? 'Consent' : 'Muted'}</td>
+            <td>${esc(c.agent_name || (c.ai_handled ? 'AI Assistant' : '—'))}</td>
+            <td>${c.ticket_id ? `<a href="/tickets/${esc(c.ticket_id)}" style="color:var(--primary);text-decoration:none;">${esc(c.ticket_number || 'View')}</a>` : '—'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+    document.getElementById('outcomeFilter').addEventListener('change', loadCalls);
+    loadCalls();
+  </script>
+</body>
+</html>
+

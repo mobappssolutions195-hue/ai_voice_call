@@ -29,15 +29,15 @@ def test_sunrise_navigation_and_services(client: TestClient):
     assert nav_data["enabled_channels"] == ["voice"]
 
     titles = [item["title"] for item in nav_data["items"]]
-    assert any("Voice" in t for t in titles)
-    assert "Chat & WhatsApp" not in titles
-    assert "Campaigns" not in titles
+    assert len(titles) == 16
+    assert "Call history" in titles
+    assert "Dashboard" in titles
 
 
 def test_quickcart_navigation_chat_only(client: TestClient):
     """
     QuickCart Store has chat and whatsapp only.
-    Chat-only company has no voice menu in navigation.
+    Returns Base44 org_admin 16-item navigation and QuickCart enabled_channels.
     """
     token_rohan = get_token(client, "rohan@quickcart.com", "DemoPass123!")
 
@@ -49,8 +49,9 @@ def test_quickcart_navigation_chat_only(client: TestClient):
     assert "chat" in nav_data["enabled_channels"]
 
     titles = [item["title"] for item in nav_data["items"]]
-    assert "Voice" not in titles
-    assert "Chat & WhatsApp" in titles
+    assert len(titles) == 16
+    assert "Web chatbot" in titles
+    assert "WhatsApp" in titles
 
 
 def test_editing_services_updates_channels_and_creates_audit_log(client: TestClient, db: Session):

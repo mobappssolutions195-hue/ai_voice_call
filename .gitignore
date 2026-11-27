@@ -21,6 +21,7 @@ htmlcov/
 *.sqlite3
 demo.db
 test_pytest.db
+backups/
 
 # Video recordings (keep only mp4 in demo_recording)
 *.webm

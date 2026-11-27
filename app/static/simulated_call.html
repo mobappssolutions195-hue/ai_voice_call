@@ -4,30 +4,44 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Simulated AI Voice Call & Live Agent Dashboard</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
   <script src="/auth.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --primary-light: #eff6ff;
-      --success: #16a34a;
-      --success-light: #dcfce7;
-      --danger: #dc2626;
-      --danger-light: #fee2e2;
-      --warning: #d97706;
-      --warning-light: #fef3c7;
-      --dark: #0f172a;
-      --slate-800: #1e293b;
-      --slate-700: #334155;
-      --slate-600: #475569;
-      --slate-200: #e2e8f0;
-      --slate-100: #f1f5f9;
-      --slate-50: #f8fafc;
-      --card-bg: #ffffff;
-      --border: #e2e8f0;
+    :root,
+    :root[data-theme="dark"] {
+      --sim-toolbar-bg: var(--card);
+      --sim-panel-bg: var(--card);
+      --sim-header-bg: var(--card-elevated);
+      --sim-stage-bg: var(--background);
+      --sim-user-bg: rgba(37, 99, 235, 0.28);
+      --sim-user-fg: #dbeafe;
+      --sim-ai-bg: var(--card-elevated);
+      --sim-ai-fg: var(--foreground);
+      --sim-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+      --sim-badge-bg: #0284c7;
+    }
+
+    :root[data-theme="light"] {
+      --sim-toolbar-bg: var(--card);
+      --sim-panel-bg: var(--card);
+      --sim-header-bg: var(--card-elevated);
+      --sim-stage-bg: #f8fafc;
+      --sim-user-bg: #dbeafe;
+      --sim-user-fg: #1e3a8a;
+      --sim-ai-bg: #f1f5f9;
+      --sim-ai-fg: #141720;
+      --sim-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+      --sim-badge-bg: #0369a1;
     }
 
     * {
@@ -38,65 +52,67 @@
 
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #0b0f19;
-      color: #f8fafc;
+      background-color: var(--background);
+      color: var(--foreground);
       min-height: 100vh;
       display: flex;
       flex-direction: column;
     }
 
-    /* Top Bar */
-    header {
-      background: rgba(15, 23, 42, 0.95);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid #1e293b;
-      padding: 14px 24px;
+    /* Simulator Control Bar */
+    .sim-toolbar {
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 24px;
+      background: var(--sim-toolbar-bg);
+      border-bottom: 1px solid var(--border);
     }
 
-    .brand {
+    .sim-title-row {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
     .logo-badge {
-      background: linear-gradient(135deg, #2563eb, #7c3aed);
-      color: white;
+      font-size: 12px;
       font-weight: 700;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 14px;
-      letter-spacing: 0.5px;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      color: #ffffff;
+      padding: 4px 9px;
+      border-radius: 6px;
+      letter-spacing: 0.4px;
     }
 
     .brand-title {
-      font-size: 17px;
-      font-weight: 600;
-      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--foreground);
     }
 
-    .brand-subtitle {
-      font-size: 12px;
-      color: #94a3b8;
+    .sim-toolbar-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
     }
 
     .tenant-select-group {
       display: flex;
       align-items: center;
-      gap: 10px;
-      background: #1e293b;
-      padding: 6px 12px;
+      gap: 8px;
+      background: var(--card-elevated);
+      padding: 5px 10px;
       border-radius: 8px;
-      border: 1px solid #334155;
+      border: 1px solid var(--border);
     }
 
     .tenant-select-group label {
       font-size: 12px;
-      color: #94a3b8;
-      text-transform: uppercase;
+      color: var(--muted-foreground);
       font-weight: 600;
     }
 
@@ -104,11 +120,13 @@
       font-family: inherit;
     }
 
-    select {
-      background: transparent;
-      border: none;
-      color: #f8fafc;
-      font-size: 13px;
+    .tenant-select-group select {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      color: var(--foreground);
+      font-size: 12px;
       font-weight: 500;
       cursor: pointer;
       outline: none;
@@ -118,7 +136,7 @@
     .app-layout {
       flex: 1;
       display: grid;
-      grid-template-columns: 1fr 1.15fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
       gap: 20px;
       padding: 20px;
       max-width: 1600px;
@@ -126,20 +144,27 @@
       width: 100%;
     }
 
+    @media (max-width: 960px) {
+      .app-layout {
+        grid-template-columns: 1fr;
+        padding: 14px;
+      }
+    }
+
     /* Panels */
     .panel {
-      background: #111827;
-      border: 1px solid #1f2937;
+      background: var(--sim-panel-bg);
+      border: 1px solid var(--border);
       border-radius: 14px;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+      box-shadow: var(--sim-shadow);
     }
 
     .panel-header {
-      background: #162032;
-      border-bottom: 1px solid #1f2937;
+      background: var(--sim-header-bg);
+      border-bottom: 1px solid var(--border);
       padding: 14px 20px;
       display: flex;
       align-items: center;
@@ -149,7 +174,7 @@
     .panel-title {
       font-size: 15px;
       font-weight: 600;
-      color: #e2e8f0;
+      color: var(--foreground);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -164,11 +189,11 @@
       letter-spacing: 0.5px;
     }
 
-    .pill-idle { background: #374151; color: #9ca3af; }
-    .pill-connected { background: #065f46; color: #34d399; }
-    .pill-queued { background: #854d0e; color: #fbbf24; }
-    .pill-agent { background: #1e40af; color: #93c5fd; }
-    .pill-completed { background: #374151; color: #d1d5db; }
+    .pill-idle { background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); }
+    .pill-connected { background: var(--status-success-bg); color: var(--status-success); }
+    .pill-queued { background: var(--status-warning-bg); color: var(--status-warning); }
+    .pill-agent { background: var(--status-info-bg); color: var(--status-info); }
+    .pill-completed { background: var(--card-elevated); border: 1px solid var(--border); color: var(--foreground); }
 
     /* Caller View */
     .caller-section {
@@ -181,41 +206,45 @@
 
     .form-row {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 12px;
     }
+    @media (max-width: 560px) { .form-row { grid-template-columns: 1fr; } }
 
     .form-group {
       display: flex;
       flex-direction: column;
       gap: 6px;
+      min-width: 0;
     }
 
     .form-group label {
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--muted-foreground);
       font-weight: 500;
     }
 
     .input-field {
-      background: #1f2937;
-      border: 1px solid #374151;
+      width: 100%;
+      min-width: 0;
+      background: var(--sim-stage-bg);
+      border: 1px solid var(--border);
       padding: 9px 12px;
       border-radius: 8px;
-      color: #f9fafb;
+      color: var(--foreground);
       font-size: 13px;
       outline: none;
       transition: border 0.2s;
     }
 
     .input-field:focus {
-      border-color: #2563eb;
+      border-color: var(--primary);
     }
 
     /* Active Call Banner */
     .call-stage {
-      background: #0f172a;
-      border: 1px solid #1e293b;
+      background: var(--sim-stage-bg);
+      border: 1px solid var(--border);
       border-radius: 12px;
       padding: 20px;
       display: flex;
@@ -268,13 +297,13 @@
       font-family: 'JetBrains Mono', monospace;
       font-size: 22px;
       font-weight: 600;
-      color: #38bdf8;
+      color: var(--status-info);
       margin-bottom: 4px;
     }
 
     .call-meta {
       font-size: 13px;
-      color: #94a3b8;
+      color: var(--muted-foreground);
       margin-bottom: 16px;
       text-align: center;
     }
@@ -283,6 +312,7 @@
     .call-controls {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 12px;
       width: 100%;
       justify-content: center;
@@ -303,21 +333,22 @@
 
     .btn-call {
       background: #16a34a;
-      color: white;
-      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.28);
     }
     .btn-call:hover { background: #15803d; }
 
     .btn-hangup {
       background: #dc2626;
-      color: white;
+      color: #ffffff;
     }
     .btn-hangup:hover { background: #b91c1c; }
 
     .btn-mic {
       background: #2563eb;
-      color: white;
+      color: #ffffff;
     }
+    .btn-mic:hover { background: #1d4ed8; }
     .btn-mic.listening {
       background: #ea580c;
       animation: mic-blink 1s infinite alternate;
@@ -330,8 +361,8 @@
 
     /* Live Transcript Feed */
     .transcript-box {
-      background: #0f172a;
-      border: 1px solid #1e293b;
+      background: var(--sim-stage-bg);
+      border: 1px solid var(--border);
       border-radius: 10px;
       padding: 14px;
       height: 250px;
@@ -351,37 +382,39 @@
 
     .msg-user {
       align-self: flex-end;
-      background: #1e3a8a;
-      color: #bfdbfe;
+      background: var(--sim-user-bg);
+      color: var(--sim-user-fg);
       border-bottom-right-radius: 2px;
     }
 
     .msg-ai {
       align-self: flex-start;
-      background: #1f2937;
-      color: #e5e7eb;
+      background: var(--sim-ai-bg);
+      color: var(--sim-ai-fg);
+      border: 1px solid var(--border);
       border-bottom-left-radius: 2px;
     }
 
     .msg-system {
       align-self: center;
-      background: rgba(59, 130, 246, 0.1);
-      color: #60a5fa;
+      background: var(--status-info-bg);
+      color: var(--status-info);
       font-size: 11px;
       text-align: center;
-      border: 1px solid rgba(59, 130, 246, 0.2);
+      border: 1px solid var(--border);
     }
 
     .msg-time {
       font-size: 10px;
-      opacity: 0.6;
+      opacity: 0.7;
       margin-top: 4px;
       text-align: right;
     }
 
     /* Quick Test Simulation Shortcuts */
     .quick-prompts {
-      background: #1e293b;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
       padding: 12px;
       border-radius: 10px;
       display: flex;
@@ -392,7 +425,7 @@
     .quick-title {
       font-size: 11px;
       text-transform: uppercase;
-      color: #94a3b8;
+      color: var(--muted-foreground);
       font-weight: 600;
       letter-spacing: 0.5px;
     }
@@ -404,9 +437,9 @@
     }
 
     .pill-btn {
-      background: #0f172a;
-      border: 1px solid #334155;
-      color: #cbd5e1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--foreground);
       padding: 5px 10px;
       border-radius: 6px;
       font-size: 12px;
@@ -415,17 +448,19 @@
     }
 
     .pill-btn:hover {
-      border-color: #3b82f6;
-      color: #ffffff;
-      background: #1e3a8a;
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
     }
 
     .pill-warn {
-      border-color: #991b1b;
-      color: #fca5a5;
+      border-color: var(--status-danger);
+      color: var(--status-danger);
+      background: var(--status-danger-bg);
     }
     .pill-warn:hover {
-      background: #7f1d1d;
+      background: var(--status-danger);
+      color: #ffffff;
     }
 
     /* Right Panel: Agent & Supervisor Workspace */
@@ -439,33 +474,34 @@
     }
 
     .queue-card {
-      background: #1e293b;
-      border: 1px solid #334155;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
       border-radius: 10px;
       padding: 16px;
       display: flex;
       flex-direction: column;
       gap: 12px;
       position: relative;
-      border-left: 4px solid #f59e0b;
+      border-left: 4px solid var(--status-warning);
       transition: transform 0.15s;
     }
 
     .queue-card:hover {
       transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      box-shadow: var(--sim-shadow);
     }
 
     .queue-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
 
     .queue-caller {
       font-size: 15px;
       font-weight: 600;
-      color: #ffffff;
+      color: var(--foreground);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -474,8 +510,8 @@
     .ticket-badge {
       font-family: 'JetBrains Mono', monospace;
       font-size: 12px;
-      background: #0284c7;
-      color: white;
+      background: var(--sim-badge-bg);
+      color: #ffffff;
       padding: 3px 8px;
       border-radius: 4px;
       font-weight: 600;
@@ -483,12 +519,12 @@
 
     .queue-body {
       font-size: 13px;
-      color: #cbd5e1;
+      color: var(--foreground);
       line-height: 1.45;
-      background: #0f172a;
+      background: var(--sim-stage-bg);
       padding: 10px 12px;
       border-radius: 6px;
-      border: 1px solid #1e293b;
+      border: 1px solid var(--border);
     }
 
     .queue-meta {
@@ -496,12 +532,12 @@
       align-items: center;
       justify-content: space-between;
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--muted-foreground);
     }
 
     .btn-accept {
       background: #2563eb;
-      color: white;
+      color: #ffffff;
       padding: 8px 16px;
       border-radius: 6px;
       font-size: 12px;
@@ -515,16 +551,24 @@
     .empty-state {
       text-align: center;
       padding: 40px 20px;
-      color: #64748b;
+      color: var(--muted-foreground);
       font-size: 14px;
+    }
+
+    .empty-sub {
+      font-size: 12px;
+      color: var(--muted-foreground);
+      opacity: 0.85;
+      display: inline-block;
+      margin-top: 6px;
     }
 
     /* Reprompt Banner */
     .reprompt-alert {
       display: none;
-      background: rgba(217, 119, 6, 0.15);
-      border: 1px solid rgba(217, 119, 6, 0.4);
-      color: #fbbf24;
+      background: var(--status-warning-bg);
+      border: 1px solid var(--status-warning);
+      color: var(--status-warning);
       padding: 8px 12px;
       border-radius: 6px;
       font-size: 12px;
@@ -566,23 +610,23 @@
 <body>
 
   <!-- Simulator Control Bar -->
-  <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 24px; background: #0f172a; border-bottom: 1px solid #1e293b;">
-    <div style="display:flex; align-items:center; gap:10px;">
-      <span style="font-size:12px; font-weight:700; background:linear-gradient(135deg,#2563eb,#7c3aed); color:#fff; padding:3px 8px; border-radius:5px;">AI VOICE 2.0</span>
-      <span style="font-size:14px; font-weight:700; color:#f8fafc;">Enterprise Voice Call Simulator</span>
+  <div class="sim-toolbar">
+    <div class="sim-title-row">
+      <span class="logo-badge">AI VOICE 2.0</span>
+      <span class="brand-title">Enterprise Voice Call Simulator</span>
     </div>
-    <div style="display: flex; align-items: center; gap: 14px;">
+    <div class="sim-toolbar-controls">
       <div class="tenant-select-group" id="tenantSelectGroup" style="display:none;">
-        <label for="tenantSelect" style="font-size:12px; color:#94a3b8;">Tenant:</label>
-        <select id="tenantSelect" onchange="switchTenant()" style="background:#1e293b; color:#fff; border:1px solid #334155; border-radius:6px; padding:5px 8px; font-size:12px;">
-          <option value="bank" selected>Meridian Trust Bank (Bank Alpha)</option>
-          <option value="clinic">HealthFirst Medical Clinic (Clinic Beta)</option>
+        <label for="tenantSelect">Tenant:</label>
+        <select id="tenantSelect" onchange="switchTenant()">
+          <option value="bank" selected>QuickBank (quickbank)</option>
+          <option value="clinic">CityCare Hospital (citycare-hospital)</option>
         </select>
       </div>
 
       <div class="tenant-select-group">
-        <label for="agentAvailabilityToggle" style="font-size:12px; color:#94a3b8;">Agent Status:</label>
-        <select id="agentAvailabilityToggle" style="background:#1e293b; color:#fff; border:1px solid #334155; border-radius:6px; padding:5px 8px; font-size:12px;">
+        <label for="agentAvailabilityToggle">Agent Status:</label>
+        <select id="agentAvailabilityToggle">
           <option value="available" selected>Agents Available (Queue)</option>
           <option value="unavailable">No Agents (Urgent Follow-up Ticket)</option>
         </select>
@@ -688,7 +732,7 @@
           <span>🎧</span> Agent & Supervisor Live Queue
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 12px; color: #94a3b8;" id="queueCount">0 Waiting</span>
+          <span style="font-size: 12px; color: var(--muted-foreground);" id="queueCount">0 Waiting</span>
           <button class="btn btn-mic" style="padding: 4px 10px; font-size: 11px;" onclick="fetchQueue()">Refresh</button>
         </div>
       </div>
@@ -696,7 +740,7 @@
       <div class="agent-section" id="queueContainer">
         <div class="empty-state">
           No calls currently in the department queue.<br>
-          <span style="font-size: 12px; color: #475569;">When the AI escalates a call, it will appear here with ticket reference and live context.</span>
+          <span class="empty-sub">When the AI escalates a call, it will appear here with ticket reference and live context.</span>
         </div>
       </div>
     </div>
@@ -764,18 +808,21 @@
       return null;
     }
 
-    // Auto-login to obtain auth tokens for both demo tenants
+    // Auto-login to obtain demo tenant tokens only when no active session token exists
     async function initAuth() {
       try {
-        tokens.bank = await tryLogin([
-          { u: 'admin@meridianbank.com', p: 'AdminPass123!' },
-          { u: 'agent.john@meridianbank.com', p: 'AgentPass123!' }
-        ]);
+        const existing = sessionStorage.getItem('access_token') || sessionStorage.getItem('token');
+        if (!existing) {
+          tokens.bank = await tryLogin([
+            { u: 'nikhil.bansal@quickbank.demo', p: 'DemoPass123!' },
+            { u: 'divya.pillai@quickbank.demo', p: 'DemoPass123!' }
+          ]);
 
-        tokens.clinic = await tryLogin([
-          { u: 'admin@healthfirst.com', p: 'AdminPass123!' },
-          { u: 'agent.sarah@healthfirst.com', p: 'AgentPass123!' }
-        ]);
+          tokens.clinic = await tryLogin([
+            { u: 'ananya.rao@citycare.demo', p: 'DemoPass123!' },
+            { u: 'priya.nair@citycare.demo', p: 'DemoPass123!' }
+          ]);
+        }
 
         fetchQueue();
         if (!window.queueInterval) {
@@ -1101,7 +1148,7 @@
           container.innerHTML = `
             <div class="empty-state">
               No calls currently waiting in department queue.<br>
-              <span style="font-size: 12px; color: #475569;">Escalated customer calls will appear here in real time.</span>
+              <span class="empty-sub">Escalated customer calls will appear here in real time.</span>
             </div>
           `;
           return;
@@ -1117,7 +1164,7 @@
             </div>
 
             <div class="queue-body">
-              <strong style="color: #60a5fa;">AI Context & Summary:</strong><br>
+              <strong style="color: var(--status-info);">AI Context & Summary:</strong><br>
               ${escapeHtml(c.ai_conversation_summary || 'Inquiry escalated')}
             </div>
 

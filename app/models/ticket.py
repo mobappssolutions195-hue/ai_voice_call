@@ -45,6 +45,12 @@ class Ticket(Base, TimestampMixin, TenantMixin):
     customer_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     customer_phone: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     customer_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    customer_id: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        ForeignKey("customers.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
 
     category: Mapped[str] = mapped_column(String(50), default=IssueCategory.GENERAL.value, index=True)
     priority: Mapped[str] = mapped_column(String(50), default=TicketPriority.MEDIUM.value, index=True)

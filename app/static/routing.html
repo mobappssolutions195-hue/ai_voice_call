@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Call routing · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+  <style>
+    .digit-pill {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: var(--card); border: 1px solid var(--border);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 12px; color: var(--foreground); flex-shrink: 0;
+    }
+    .route-step {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: 13px; color: var(--muted-foreground); margin-bottom: 10px;
+    }
+    .route-num {
+      width: 22px; height: 22px; border-radius: 999px;
+      border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; color: var(--primary); flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Call routing</h1>
+        <p class="helix-page-sub">Queues, IVR menu and holiday calendar for this organisation</p>
+      </div>
+    </div>
+
+    <div id="routingNotice" class="helix-card" style="display:none;margin-bottom:16px;"></div>
+
+    <div class="helix-two-col">
+      <section class="helix-card">
+        <h2 class="helix-section-title">Queues</h2>
+        <p class="helix-page-sub" style="margin:-6px 0 12px;">Where transfers land, and their SLA</p>
+        <div id="queuesList"><div class="helix-empty">Loading…</div></div>
+        <form id="addQueueForm" style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 68px auto;gap:8px;margin-top:12px;">
+          <input class="helix-input" id="qName" placeholder="Queue name" required style="min-width:0;" />
+          <select class="helix-select" id="qDept" style="min-width:0;"><option value="">Department…</option></select>
+          <input class="helix-input" type="number" id="qSla" value="15" min="1" title="SLA minutes" style="min-width:0;" />
+          <button type="submit" class="helix-btn-primary" style="padding:8px 14px;">+</button>
+        </form>
+      </section>
+
+      <section class="helix-card">
+        <h2 class="helix-section-title">IVR menu</h2>
+        <p class="helix-page-sub" style="margin:-6px 0 12px;">What the caller hears before reaching a queue</p>
+        <div id="ivrList"><div class="helix-empty">Loading…</div></div>
+        <form id="addIvrForm" style="display:grid;grid-template-columns:48px minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:12px;">
+          <input class="helix-input" id="iDigit" placeholder="1" maxlength="3" required style="min-width:0;" />
+          <input class="helix-input" id="iLabel" placeholder="Menu label" required style="min-width:0;" />
+          <select class="helix-select" id="iTarget" style="min-width:0;">
+            <option value="ai_assistant">Route to AI assistant</option>
+            <option value="queue">Route to queue</option>
+            <option value="voicemail">Route to voicemail</option>
+          </select>
+          <button type="submit" class="helix-btn-primary" style="padding:8px 14px;">+</button>
+        </form>
+        <div style="margin-top:8px;">
+          <select class="helix-select" id="iQueue" style="width:100%;display:none;">
+            <option value="">Select destination queue…</option>
+          </select>
+        </div>
+      </section>
+    </div>
+
+    <div class="helix-two-col">
+      <section class="helix-card">
+        <h2 class="helix-section-title">Holidays</h2>
+        <p class="helix-page-sub" style="margin:-6px 0 12px;">Closed days are excluded from outbound calling</p>
+        <div id="holidaysList"><div class="helix-empty">No holidays added.</div></div>
+        <form id="addHolidayForm" style="display:grid;grid-template-columns:1fr 150px auto;gap:8px;margin-top:12px;">
+          <input class="helix-input" id="hName" placeholder="Holiday name" required />
+          <input class="helix-input" type="date" id="hDate" required />
+          <button type="submit" class="helix-btn-primary" style="padding:8px 14px;">+</button>
+        </form>
+      </section>
+
+      <section class="helix-card">
+        <h2 class="helix-section-title">Voicemail</h2>
+        <p class="helix-page-sub" style="margin:-6px 0 12px;">Played outside business hours, on holidays and when a queue overflows to voicemail</p>
+        <textarea class="helix-textarea" id="vmText" rows="4" style="width:100%;margin-bottom:12px;"></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span style="font-size:12px;color:var(--muted-foreground);">Every voicemail raises a callback ticket with the caller attached.</span>
+          <button type="button" class="helix-btn-primary" id="saveVmBtn">Save message</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="helix-card" style="max-width:610px;">
+      <h2 class="helix-section-title">How a call is routed</h2>
+      <div class="route-step"><span class="route-num">1</span><span>The caller reaches the organisation's line and hears the greeting.</span></div>
+      <div class="route-step"><span class="route-num">2</span><span>The IVR offers menu options, each mapped to a queue.</span></div>
+      <div class="route-step"><span class="route-num">3</span><span>The assistant answers from published knowledge and can resolve without a queue.</span></div>
+      <div class="route-step"><span class="route-num">4</span><span>Transfers go to the queue whose agent is free; if nobody is free, a follow-up ticket is created.</span></div>
+      <div style="margin-top:12px;padding:10px 12px;border:1px dashed var(--border);border-radius:10px;font-size:12px;color:var(--muted-foreground);">
+        Routing changes apply to the next call, with no redeploy.
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    let routingData = null;
+
+    document.getElementById('iTarget').addEventListener('change', (e) => {
+      document.getElementById('iQueue').style.display = e.target.value === 'queue' ? 'block' : 'none';
+    });
+
+    async function loadRouting() {
+      const res = await fetch('/api/v1/routing/overview');
+      if (!res.ok) return;
+      routingData = await res.json();
+
+      document.getElementById('qDept').innerHTML = '<option value="">Department…</option>' +
+        routingData.departments.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
+      document.getElementById('iQueue').innerHTML = '<option value="">Select destination queue…</option>' +
+        routingData.queues.map(q => `<option value="${esc(q.id)}">${esc(q.name)}</option>`).join('');
+
+      document.getElementById('queuesList').innerHTML = !routingData.queues.length
+        ? '<div class="helix-empty">No queues configured.</div>'
+        : routingData.queues.map(q => `
+          <div class="helix-list-item">
+            <div>
+              <strong>${esc(q.name)}</strong>
+              <div style="font-size:12px;color:var(--muted-foreground);">${esc(q.department_name || 'General')} · SLA ${q.sla_minutes}m · overflow ticket</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="helix-badge ${q.is_active ? 'success' : 'warning'}" style="cursor:pointer;" onclick="toggleQueue('${esc(q.id)}', ${!q.is_active})">${q.is_active ? 'ACTIVE' : 'PAUSED'}</button>
+              <button type="button" class="helix-btn-ghost" style="padding:4px 8px;font-size:11px;color:var(--status-danger);" onclick="deleteQueue('${esc(q.id)}')">&times;</button>
+            </div>
+          </div>
+        `).join('');
+
+      document.getElementById('ivrList').innerHTML = !routingData.ivr_options.length
+        ? '<div class="helix-empty">No IVR options configured.</div>'
+        : routingData.ivr_options.map(i => `
+          <div class="helix-list-item">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="digit-pill">${esc(i.digit)}</span>
+              <div>
+                <strong>${esc(i.label)}</strong>
+                <div style="font-size:12px;color:var(--muted-foreground);">${i.target_type === 'ai_assistant' ? 'AI assistant' : (i.target_type === 'voicemail' ? 'Voicemail' : 'Department · ' + esc(i.target_queue_name || 'Queue'))}</div>
+              </div>
+            </div>
+            <button type="button" class="helix-btn-ghost" style="padding:4px 8px;font-size:11px;color:var(--status-danger);" onclick="deleteIvr('${esc(i.id)}')">&times;</button>
+          </div>
+        `).join('');
+
+      document.getElementById('holidaysList').innerHTML = !routingData.holidays.length
+        ? '<div style="font-size:13px;color:var(--muted-foreground);">No holidays configured.</div>'
+        : routingData.holidays.map((h, idx) => `
+          <div class="helix-list-item">
+            <div><strong>${esc(h.name)}</strong></div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:12px;color:var(--muted-foreground);">${esc(h.date)}</span>
+              <button type="button" class="helix-btn-ghost" style="padding:2px 8px;font-size:11px;color:var(--status-danger);" onclick="deleteHoliday(${idx})">&times;</button>
+            </div>
+          </div>
+        `).join('');
+
+      document.getElementById('vmText').value = routingData.voicemail_message || '';
+    }
+
+    async function toggleQueue(id, active) {
+      await fetch(`/api/v1/routing/queues/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: active }),
+      });
+      loadRouting();
+    }
+    async function deleteQueue(id) {
+      await fetch(`/api/v1/routing/queues/${id}`, { method: 'DELETE' });
+      loadRouting();
+    }
+    async function deleteIvr(id) {
+      await fetch(`/api/v1/routing/ivr/${id}`, { method: 'DELETE' });
+      loadRouting();
+    }
+    async function deleteHoliday(idx) {
+      await fetch(`/api/v1/routing/holidays/${idx}`, { method: 'DELETE' });
+      loadRouting();
+    }
+
+    document.getElementById('addQueueForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/v1/routing/queues', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('qName').value.trim(),
+          department_id: document.getElementById('qDept').value || null,
+          sla_minutes: Number(document.getElementById('qSla').value) || 15,
+        }),
+      });
+      if (res.ok) { e.target.reset(); document.getElementById('qSla').value = 15; loadRouting(); }
+    });
+
+    document.getElementById('addIvrForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const targetType = document.getElementById('iTarget').value;
+      const res = await fetch('/api/v1/routing/ivr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          digit: document.getElementById('iDigit').value.trim(),
+          label: document.getElementById('iLabel').value.trim(),
+          target_type: targetType,
+          target_queue_id: targetType === 'queue' ? (document.getElementById('iQueue').value || null) : null,
+        }),
+      });
+      if (res.ok) { e.target.reset(); document.getElementById('iQueue').style.display = 'none'; loadRouting(); }
+    });
+
+    document.getElementById('addHolidayForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/v1/routing/holidays', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('hName').value.trim(),
+          date: document.getElementById('hDate').value,
+        }),
+      });
+      if (res.ok) { e.target.reset(); loadRouting(); }
+    });
+
+    document.getElementById('saveVmBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/v1/routing/voicemail', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ voicemail_message: document.getElementById('vmText').value.trim() }),
+      });
+      if (res.ok) {
+        const n = document.getElementById('routingNotice');
+        n.style.display = 'block';
+        n.innerHTML = '<strong>Voicemail message saved.</strong>';
+      }
+    });
+
+    loadRouting();
+  </script>
+</body>
+</html>
+

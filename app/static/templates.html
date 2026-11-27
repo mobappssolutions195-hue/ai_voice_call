@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Templates &amp; consent · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Templates &amp; consent</h1>
+        <p class="helix-page-sub">Templates stay blocked until they are approved. STOP opts a number out of templates and campaigns immediately.</p>
+      </div>
+      <button type="button" class="helix-btn-primary" id="newTplBtn">+ New template</button>
+    </div>
+
+    <div class="helix-two-col">
+      <section class="helix-card">
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;color:var(--muted-foreground);text-transform:uppercase;margin-bottom:12px;">MESSAGE TEMPLATES</div>
+        <div id="tplList"><div class="helix-empty">Loading templates…</div></div>
+      </section>
+
+      <section class="helix-card">
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.06em;color:var(--muted-foreground);text-transform:uppercase;margin-bottom:12px;">OPT-IN RECORDS PER NUMBER</div>
+        <div id="consentList"><div class="helix-empty">Loading consent records…</div></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="helix-modal-backdrop" id="tplModal">
+    <div class="helix-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 class="display-title" style="margin:0;font-size:26px;">New template</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeTplModal()">Close</button>
+      </div>
+      <form id="tplForm">
+        <div class="helix-form-group"><label class="helix-form-label">Template name (snake_case)</label><input class="helix-input" id="tName" required placeholder="lab_report_alert" style="width:100%;" /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="helix-form-group">
+            <label class="helix-form-label">Category</label>
+            <select class="helix-select" id="tCat" style="width:100%;">
+              <option value="UTILITY">UTILITY</option>
+              <option value="MARKETING">MARKETING</option>
+              <option value="AUTHENTICATION">AUTHENTICATION</option>
+            </select>
+          </div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">Approval status</label>
+            <select class="helix-select" id="tStatus" style="width:100%;">
+              <option value="APPROVED">APPROVED</option>
+              <option value="PENDING">PENDING</option>
+            </select>
+          </div>
+        </div>
+        <div class="helix-form-group"><label class="helix-form-label">Message body</label><textarea class="helix-textarea" id="tBody" rows="3" required placeholder="Hello {{name}}, ..." style="width:100%;"></textarea></div>
+        <button type="submit" class="helix-btn-primary" style="width:100%;">Save template</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    async function loadAll() {
+      const [tRes, cRes] = await Promise.all([
+        fetch('/api/v1/templates/'),
+        fetch('/api/v1/consents/'),
+      ]);
+      if (tRes.ok) {
+        const tpls = await tRes.json();
+        document.getElementById('tplList').innerHTML = !tpls.length
+          ? '<div class="helix-empty">No templates configured.</div>'
+          : tpls.map(t => `
+            <div class="helix-list-item" style="display:block;padding:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <strong>${esc(t.name)}</strong>
+                  <span class="helix-badge ${t.status === 'APPROVED' ? 'success' : 'warning'}">${esc(t.status)}</span>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  ${t.status !== 'APPROVED' ? `<button type="button" class="helix-btn-ghost" style="padding:4px 8px;font-size:11px;" onclick="approveTpl('${esc(t.id)}')">Approve</button>` : ''}
+                </div>
+              </div>
+              <div style="font-size:11px;color:var(--muted-foreground);text-transform:uppercase;margin-bottom:8px;">${esc(t.category)}</div>
+              <div style="font-size:13px;color:var(--foreground);">${esc(t.body)}</div>
+            </div>
+          `).join('');
+      }
+
+      if (cRes.ok) {
+        const rows = await cRes.json();
+        document.getElementById('consentList').innerHTML = !rows.length
+          ? '<div class="helix-empty">No consent records found.</div>'
+          : rows.map(r => `
+            <div class="helix-list-item" style="padding:12px 14px;">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong>${esc(r.customer_name)}</strong>
+                  <span style="font-size:12px;color:var(--muted-foreground);">${esc(r.channel)}</span>
+                  <span class="helix-badge ${r.opted_in ? 'success' : 'danger'}">${r.opted_in ? 'APPROVED' : 'OPTED OUT'}</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted-foreground);margin-top:4px;">${esc(r.source)} · ${esc(r.phone_number)}</div>
+              </div>
+              <button type="button" class="helix-btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="toggleConsent('${esc(r.phone_number)}', '${esc(r.channel)}', ${!r.opted_in})">
+                ${r.opted_in ? 'Opt out' : 'Opt in'}
+              </button>
+            </div>
+          `).join('');
+      }
+    }
+
+    async function approveTpl(id) {
+      await fetch(`/api/v1/templates/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'APPROVED' }),
+      });
+      loadAll();
+    }
+
+    async function toggleConsent(phone, channel, optedIn) {
+      await fetch('/api/v1/consents/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone_number: phone, channel, opted_in: optedIn }),
+      });
+      loadAll();
+    }
+
+    function closeTplModal() { document.getElementById('tplModal').classList.remove('open'); }
+    document.getElementById('newTplBtn').addEventListener('click', () => {
+      document.getElementById('tplModal').classList.add('open');
+    });
+    document.getElementById('tplForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/v1/templates/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('tName').value.trim(),
+          category: document.getElementById('tCat').value,
+          status: document.getElementById('tStatus').value,
+          body: document.getElementById('tBody').value.trim(),
+        }),
+      });
+      if (res.ok) {
+        closeTplModal();
+        e.target.reset();
+        loadAll();
+      }
+    });
+
+    loadAll();
+  </script>
+</body>
+</html>
+

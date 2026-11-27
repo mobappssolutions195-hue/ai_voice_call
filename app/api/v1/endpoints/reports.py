@@ -20,6 +20,7 @@ def get_analytics_summary(
     start_date: Optional[str] = Query(None, description="Start date (YYYY-MM-DD or ISO)"),
     end_date: Optional[str] = Query(None, description="End date (YYYY-MM-DD or ISO)"),
     current_tenant = Depends(get_current_tenant),
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value, UserRole.SUPERVISOR.value])),
     db: Session = Depends(get_db)
 ):
     """
@@ -102,6 +103,58 @@ def export_tickets_csv(
         media_type="text/csv",
         headers={"Content-Disposition": f"attachment; filename=tickets_{current_tenant.slug}.csv"}
     )
+
+
+@router.get("/org-trends")
+def get_org_report_trends(
+    start_date: Optional[str] = Query(None, description="Start date (YYYY-MM-DD)"),
+    end_date: Optional[str] = Query(None, description="End date (YYYY-MM-DD)"),
+    current_tenant = Depends(get_current_tenant),
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
+    db: Session = Depends(get_db),
+):
+    """Daily 7-day call/ticket trend + channel breakdown for Org Admin Base44 Reports view."""
+    from datetime import datetime, timedelta, timezone
+    from app.models.call import CallSession
+    from app.models.chat import ChatSession
+    from app.models.ticket import Ticket
+    from app.services.report_service import parse_date
+
+    report = ReportService.get_comprehensive_report(db, current_tenant, start_date=start_date, end_date=end_date)
+    now = datetime.now(timezone.utc)
+    end_dt = parse_date(end_date) or now
+    days = [(end_dt - timedelta(days=offset)).strftime("%Y-%m-%d") for offset in range(6, -1, -1)]
+    daily = {d: {"date": d, "label": d[5:], "calls": 0, "tickets": 0} for d in days}
+
+    for c in db.query(CallSession).filter(CallSession.organisation_id == current_tenant.id).all():
+        if c.created_at:
+            key = c.created_at.strftime("%Y-%m-%d")
+            if key in daily:
+                daily[key]["calls"] += 1
+
+    all_tickets = db.query(Ticket).filter(Ticket.organisation_id == current_tenant.id).all()
+    for t in all_tickets:
+        if t.created_at:
+            key = t.created_at.strftime("%Y-%m-%d")
+            if key in daily:
+                daily[key]["tickets"] += 1
+
+    chats = db.query(ChatSession).filter(ChatSession.organisation_id == current_tenant.id).all()
+    by_channel = {
+        "Voice": report.calls.total_calls,
+        "Web": sum(1 for c in chats if (c.channel or "web") == "web"),
+        "Whatsapp": sum(1 for c in chats if (c.channel or "") == "whatsapp"),
+    }
+    ticket_statuses = {}
+    for t in all_tickets:
+        ticket_statuses[t.status] = ticket_statuses.get(t.status, 0) + 1
+
+    return {
+        "comprehensive": report.model_dump(mode="json"),
+        "daily_7d": list(daily.values()),
+        "by_channel": by_channel,
+        "ticket_statuses": ticket_statuses,
+    }
 
 
 @router.get("/export/summary")

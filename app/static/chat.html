@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Web chatbot · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+  <style>
+    .chat-box { display: flex; flex-direction: column; height: 500px; }
+    .chat-msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
+    .chat-bubble { max-width: 82%; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; }
+    .chat-bubble.ai { align-self: flex-start; background: var(--card-elevated); border: 1px solid var(--border); color: var(--foreground); }
+    .chat-bubble.customer { align-self: flex-end; background: var(--primary); color: var(--primary-foreground); }
+    .chat-meta { font-size: 11px; color: var(--muted-foreground); margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Web chatbot</h1>
+        <p class="helix-page-sub">The same grounded assistant, embedded on the organisation's website</p>
+      </div>
+      <button type="button" class="helix-btn-ghost" id="newChatBtn">&#8635; New session</button>
+    </div>
+
+    <div class="helix-two-col" style="grid-template-columns:1.3fr 1fr;align-items:start;">
+      <section class="helix-card chat-box">
+        <div style="display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+          <span style="width:32px;height:32px;border-radius:10px;background:var(--primary-soft);color:var(--primary);display:inline-flex;align-items:center;justify-content:center;font-weight:700;">AI</span>
+          <div>
+            <div style="font-size:14px;font-weight:600;" id="assistantTitle">Organisation assistant</div>
+            <div style="font-size:10px;letter-spacing:0.06em;color:var(--muted-foreground);text-transform:uppercase;">GROUNDED IN PUBLISHED KNOWLEDGE</div>
+          </div>
+          <span class="helix-badge success" id="sessionStatusBadge" style="margin-left:auto;display:none;">ACTIVE</span>
+        </div>
+
+        <div id="emptyPrompt" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;">
+          <p style="max-width:360px;font-size:13px;color:var(--muted-foreground);margin:0 0 16px;">
+            Open a session to test what a website visitor experiences: greeting, grounded answers, follow-up questions and an automatic handover.
+          </p>
+          <button type="button" class="helix-btn-primary" id="startChatBtn">Start a chat session</button>
+        </div>
+
+        <div class="chat-msgs" id="chatMsgs" style="display:none;"></div>
+
+        <form id="chatForm" style="display:none;gap:8px;padding-top:12px;border-top:1px solid var(--border);">
+          <input class="helix-input" id="chatInput" placeholder="Ask a question (or request a human / report an issue)…" required style="flex:1;" />
+          <button type="submit" class="helix-btn-primary">Send</button>
+        </form>
+      </section>
+
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <section class="helix-card">
+          <h2 class="helix-section-title">What this widget guarantees</h2>
+          <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--muted-foreground);line-height:1.5;">
+            <div>Answers are limited to this organisation's published knowledge.</div>
+            <div>When nothing matches, the visitor is told so and a human is offered.</div>
+            <div>Every session becomes a conversation record, visible to the team.</div>
+            <div>Escalations create a ticket with a unique reference and a summary.</div>
+            <div>Replies follow the visitor's language: Hindi, English or Hinglish.</div>
+          </div>
+        </section>
+
+        <section class="helix-card">
+          <h2 class="helix-section-title">Tune the assistant</h2>
+          <p style="font-size:13px;color:var(--muted-foreground);margin:0 0 14px;line-height:1.5;">
+            Greeting, tone, escalation threshold, sensitive keywords and the fallback line are all configuration, not code.
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="/ai-behaviour" class="helix-btn-ghost">AI behaviour</a>
+            <a href="/knowledge" class="helix-btn-ghost">Knowledge base</a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    const user = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+    document.getElementById('assistantTitle').textContent = (user.organisation_name || 'Organisation') + ' assistant';
+
+    let sessionId = null;
+
+    async function startNewSession() {
+      const btn = document.getElementById('startChatBtn');
+      btn.disabled = true;
+      btn.textContent = 'Opening…';
+      const [sRes, bRes] = await Promise.all([
+        fetch('/api/v1/chat/sessions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ customer_name: 'Website Visitor', channel: 'web' }),
+        }),
+        fetch('/api/v1/ai/behaviour'),
+      ]);
+      btn.disabled = false;
+      btn.textContent = 'Start a chat session';
+      if (!sRes.ok) return;
+      const sess = await sRes.json();
+      sessionId = sess.id;
+      const beh = bRes.ok ? await bRes.json() : {};
+      document.getElementById('emptyPrompt').style.display = 'none';
+      document.getElementById('chatMsgs').style.display = 'flex';
+      document.getElementById('chatForm').style.display = 'flex';
+      const badge = document.getElementById('sessionStatusBadge');
+      badge.style.display = 'inline-flex';
+      badge.className = 'helix-badge success';
+      badge.textContent = 'ACTIVE';
+
+      const greeting = beh.greeting || `Welcome to ${user.organisation_name || 'our support desk'}. How can I help you today?`;
+      document.getElementById('chatMsgs').innerHTML = `<div class="chat-bubble ai"><div>${esc(greeting)}</div><div class="chat-meta">Assistant · grounded greeting</div></div>`;
+      document.getElementById('chatInput').focus();
+    }
+
+    async function refreshSession() {
+      if (!sessionId) return;
+      const res = await fetch(`/api/v1/chat/sessions/${sessionId}`);
+      if (!res.ok) return;
+      const s = await res.json();
+      const badge = document.getElementById('sessionStatusBadge');
+      badge.textContent = String(s.status || 'active').toUpperCase();
+      badge.className = 'helix-badge ' + (s.status === 'escalated' ? 'danger' : 'success');
+
+      const msgs = s.messages || [];
+      if (msgs.length) {
+        const listEl = document.getElementById('chatMsgs');
+        listEl.innerHTML = msgs.map(m => {
+          const isCust = m.sender === 'customer';
+          const meta = isCust ? 'Visitor' : `Assistant${m.confidence_score != null ? ' · confidence ' + Number(m.confidence_score).toFixed(2) : ''}`;
+          return `<div class="chat-bubble ${isCust ? 'customer' : 'ai'}"><div>${esc(m.content)}</div><div class="chat-meta">${esc(meta)}</div></div>`;
+        }).join('');
+        listEl.scrollTop = listEl.scrollHeight;
+      }
+    }
+
+    document.getElementById('startChatBtn').addEventListener('click', startNewSession);
+    document.getElementById('newChatBtn').addEventListener('click', startNewSession);
+
+    document.getElementById('chatForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!sessionId) await startNewSession();
+      const input = document.getElementById('chatInput');
+      const content = input.value.trim();
+      if (!content) return;
+      input.value = '';
+      await fetch(`/api/v1/chat/sessions/${sessionId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      });
+      await refreshSession();
+    });
+  </script>
+</body>
+</html>
+

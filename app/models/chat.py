@@ -31,8 +31,15 @@ class ChatSession(Base, TimestampMixin, TenantMixin):
     session_token: Mapped[str] = mapped_column(String(100), unique=True, index=True, nullable=False)
     customer_name: Mapped[str] = mapped_column(String(255), default="Guest")
     customer_phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    customer_id: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        ForeignKey("customers.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
     channel: Mapped[str] = mapped_column(String(30), default="web")  # web, whatsapp
     status: Mapped[str] = mapped_column(String(30), default=ChatSessionStatus.ACTIVE.value)
+    last_customer_message_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Queue, Routing & Assignment
     department_id: Mapped[Optional[str]] = mapped_column(

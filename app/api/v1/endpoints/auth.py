@@ -129,6 +129,83 @@ async def login(
     )
 
 
+@router.post("/demo-login", response_model=TokenResponse)
+async def demo_login(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    One-click demo persona login (DEMO_MODE=true only).
+    - Never issues tokens for platform_owner (403).
+    - Only allows users whose organisation is active and has show_in_demo_switcher=True.
+    - Rate-limited and issues the exact same JWT as /login.
+    """
+    import os
+    from app.core.config import settings
+
+    is_demo = settings.DEMO_MODE or os.getenv("DEMO_MODE", "false").lower() in ("1", "true", "yes")
+    if not is_demo:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Demo login is disabled.",
+        )
+
+    try:
+        body = await request.json()
+        user_id = (body.get("user_id") or "").strip()
+    except Exception:
+        user_id = ""
+
+    client_ip = request.client.host if request.client else "unknown"
+    rate_limit_key = f"demo:{user_id or client_ip}"
+    login_rate_limiter.check_lockout(rate_limit_key)
+
+    if not user_id:
+        login_rate_limiter.record_failure(rate_limit_key)
+        raise AuthenticationFailedException("user_id is required")
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active:
+        login_rate_limiter.record_failure(rate_limit_key)
+        raise AuthenticationFailedException("Demo user not found or inactive")
+
+    if user.role == UserRole.PLATFORM_OWNER.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform Owner cannot be accessed via demo login.",
+        )
+
+    if not user.organisation_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Demo user must belong to a demo organisation.",
+        )
+
+    org = db.query(Organisation).filter(Organisation.id == user.organisation_id).first()
+    if (
+        not org
+        or not org.is_active
+        or org.status == OrganisationStatus.SUSPENDED.value
+        or not org.show_in_demo_switcher
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This organisation is not enabled for demo switching.",
+        )
+
+    login_rate_limiter.record_success(rate_limit_key)
+    access_token = create_access_token(
+        subject=user.id,
+        role=user.role,
+        organisation_id=user.organisation_id,
+    )
+    return TokenResponse(
+        access_token=access_token,
+        token_type="bearer",
+        user=UserResponse.model_validate(user),
+    )
+
+
 @router.get("/me", response_model=UserResponse)
 def get_current_user_profile(
     current_user: User = Depends(get_current_user)

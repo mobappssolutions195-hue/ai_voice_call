@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Workspace · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width: 960px;">
+    <div class="helix-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+        <h1 class="display-title" id="phHeading" style="margin:0;font-size:34px;line-height:38px;">Loading workspace…</h1>
+        <span class="helix-badge warning">Placeholder</span>
+      </div>
+      <p id="phDesc" style="color:var(--muted-foreground);font-size:14px;line-height:1.6;margin:0 0 18px;">
+        This dedicated route is wired with role-based access control and the Helix design system. Full page features will be built in Steps 6–7.
+      </p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;">
+        <a href="/agent-workspace" class="helix-btn-primary">Open Legacy Agent Workspace</a>
+        <a href="/reports" class="helix-btn-ghost">View Reports</a>
+        <a href="/demo/call" class="helix-btn-ghost">Open Voice Simulator</a>
+      </div>
+    </div>
+  </main>
+  <script>
+    (function () {
+      const titles = {
+        '/dashboard': 'Dashboard',
+        '/queues': 'Supervisor monitor',
+        '/softphone': 'Softphone',
+        '/tickets': 'Tickets',
+        '/customers': 'Customers',
+        '/calls': 'Call history',
+        '/chat': 'Web chatbot',
+        '/widget': 'Web widget',
+        '/whatsapp': 'WhatsApp inbox',
+        '/templates': 'Templates & consent',
+        '/knowledge': 'Knowledge base',
+        '/routing': 'Call routing',
+        '/ai-behaviour': 'AI behaviour',
+        '/team': 'Team',
+        '/audit': 'Audit log'
+      };
+      const path = window.location.pathname.replace(/\/$/, '') || '/dashboard';
+      const title = titles[path] || 'Workspace';
+      document.title = title + ' · Helix';
+      const h = document.getElementById('phHeading');
+      const d = document.getElementById('phDesc');
+      if (h) h.textContent = title;
+      try {
+        const u = JSON.parse(sessionStorage.getItem('user') || '{}');
+        if (d && u && u.role) {
+          d.textContent = 'Signed in as ' + (u.full_name || u.email) + ' (' + u.role + '). Route ' + path + ' is active and RBAC-protected; full Base44 flow will be added in Steps 6–7.';
+        }
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>

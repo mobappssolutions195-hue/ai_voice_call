@@ -20,154 +20,58 @@
       --danger: #ef4444;
       --danger-bg: rgba(239,68,68,0.12);
       --danger-border: rgba(239,68,68,0.4);
+      --warning: #f59e0b;
+      --warning-bg: rgba(245,158,11,0.12);
+      --warning-border: rgba(245,158,11,0.4);
     }
     *{box-sizing:border-box;margin:0;padding:0;font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;}
-    body{background:radial-gradient(circle at 50% 0%,#172554 0%,#090d16 65%);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
-    .container{width:100%;max-width:540px;animation:fadeIn 0.3s ease-out;}
+    body{background:radial-gradient(circle at 50% 0%,#172554 0%,#090d16 65%);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 18px;}
+    .container{width:100%;max-width:940px;animation:fadeIn 0.3s ease-out;}
     @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-    .brand-header{text-align:center;margin-bottom:28px;}
-    .brand-logo{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;background:linear-gradient(135deg,#2563eb 0%,#7c3aed 100%);border-radius:16px;margin-bottom:14px;box-shadow:0 8px 24px rgba(37,99,235,0.35);font-size:28px;}
-    .brand-title{font-size:24px;font-weight:700;letter-spacing:-0.5px;color:#fff;margin-bottom:6px;}
-    .brand-subtitle{font-size:14px;color:var(--text-muted);}
-    .card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:16px;padding:32px;box-shadow:0 20px 40px rgba(0,0,0,0.55),0 0 0 1px rgba(255,255,255,0.04) inset;}
-    .card-title{font-size:15px;font-weight:600;color:#cbd5e1;text-align:center;margin-bottom:20px;}
-    /* Platform Owner Button */
-    .btn-platform{width:100%;background:linear-gradient(135deg,rgba(124,58,237,0.15),rgba(124,58,237,0.08));border:1px solid rgba(124,58,237,0.4);border-radius:12px;padding:16px 18px;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:14px;text-decoration:none;margin-bottom:20px;}
-    .btn-platform:hover{background:linear-gradient(135deg,rgba(124,58,237,0.25),rgba(124,58,237,0.15));border-color:rgba(124,58,237,0.7);transform:translateY(-1px);box-shadow:0 8px 24px rgba(124,58,237,0.2);}
-    .btn-platform-icon{width:40px;height:40px;background:linear-gradient(135deg,#7c3aed,#5b21b6);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
-    .btn-platform-text{text-align:left;}
-    .btn-platform-title{font-size:14px;font-weight:700;color:#fff;margin-bottom:2px;}
-    .btn-platform-sub{font-size:12px;color:#a78bfa;}
-    .divider{position:relative;text-align:center;margin:4px 0 20px;}
-    .divider::before{content:'';position:absolute;top:50%;left:0;right:0;border-top:1px solid #1f293d;}
-    .divider-text{position:relative;background:var(--card-bg);padding:0 12px;font-size:12px;color:#64748b;}
-    
-    /* Company code input area */
-    .company-section-label{font-size:13px;font-weight:600;color:#cbd5e1;margin-bottom:8px;display:block;}
-    .company-input-row{display:flex;gap:8px;}
-    .company-input{flex:1;background:var(--input-bg);border:1px solid var(--input-border);border-radius:10px;padding:12px 14px;font-size:14px;color:#fff;outline:none;transition:all 0.2s;}
-    .company-input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,0.3);}
-    .company-input::placeholder{color:#64748b;}
-    .btn-company{background:linear-gradient(135deg,var(--primary),#1d4ed8);color:#fff;border:none;border-radius:10px;padding:12px 20px;font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;}
-    .btn-company:hover{filter:brightness(1.1);transform:translateY(-1px);}
-    .error-msg{display:none;margin-top:10px;padding:10px 12px;background:var(--danger-bg);border:1px solid var(--danger-border);border-radius:8px;font-size:13px;color:#fca5a5;line-height:1.4;}
+    .brand-header{text-align:center;margin-bottom:24px;}
+    .brand-logo{display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;background:linear-gradient(135deg,#2563eb 0%,#7c3aed 100%);border-radius:16px;margin-bottom:12px;box-shadow:0 8px 24px rgba(37,99,235,0.35);font-size:26px;}
+    .brand-title{font-size:24px;font-weight:700;letter-spacing:-0.5px;color:#fff;margin-bottom:4px;}
+    .brand-subtitle{font-size:13px;color:var(--text-muted);}
+    .card{background:var(--card-bg);border:1px solid var(--card-border);border-radius:16px;padding:28px;box-shadow:0 20px 40px rgba(0,0,0,0.55),0 0 0 1px rgba(255,255,255,0.04) inset;}
+    .main-grid{display:grid;grid-template-columns:minmax(290px,330px) minmax(0,1fr);gap:26px;align-items:start;}
+    .main-grid > *{min-width:0;}
+    @media (max-width: 780px) { .main-grid { grid-template-columns:1fr; } }
 
-    /* Company Directory Area */
-    .directory-section {
-      margin-top: 24px;
-      padding-top: 20px;
-      border-top: 1px solid #1f293d;
-    }
-    .directory-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .directory-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: #94a3b8;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .directory-search {
-      width: 100%;
-      background: var(--input-bg);
-      border: 1px solid var(--input-border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 12px;
-      color: #fff;
-      outline: none;
-      margin-bottom: 12px;
-      transition: border-color 0.2s;
-    }
-    .directory-search:focus {
-      border-color: var(--primary);
-    }
-    .company-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 10px;
-      max-height: 280px;
-      overflow-y: auto;
-      padding-right: 4px;
-    }
-    .company-card {
-      background: #0f172a;
-      border: 1px solid #1e293b;
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      text-decoration: none;
-      transition: all 0.2s;
-    }
-    .company-card:hover {
-      background: #1e293b;
-      border-color: #3b82f6;
-      transform: translateY(-1px);
-    }
-    .company-avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 15px;
-      color: #fff;
-      flex-shrink: 0;
-      overflow: hidden;
-      background-size: cover;
-      background-position: center;
-    }
-    .company-info {
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .company-name {
-      font-size: 13px;
-      font-weight: 600;
-      color: #f1f5f9;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .company-slug {
-      font-size: 11px;
-      color: #64748b;
-      font-family: monospace;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .directory-empty {
-      text-align: center;
-      padding: 24px 12px;
-      color: #64748b;
-      font-size: 13px;
-      grid-column: 1 / -1;
-    }
+    .alert-banner{display:none;padding:10px 12px;border-radius:10px;margin-bottom:14px;font-size:12px;line-height:1.45;align-items:center;gap:8px;}
+    .alert-banner.error{display:flex;background:var(--danger-bg);border:1px solid var(--danger-border);color:#fca5a5;}
+    .alert-banner.warning{display:flex;background:var(--warning-bg);border:1px solid var(--warning-border);color:#fcd34d;}
 
-    /* Seeded Demo Accounts */
-    #demoAccountsBox {
-      display: none;
-      margin-top: 20px;
-      padding-top: 16px;
-      border-top: 1px solid #1f293d;
-    }
+    .form-group{margin-bottom:14px;}
+    .form-label{display:block;font-size:12px;font-weight:600;color:#cbd5e1;margin-bottom:6px;}
+    .input-wrapper{position:relative;display:flex;align-items:center;}
+    .form-control{width:100%;background:var(--input-bg);border:1px solid var(--input-border);border-radius:10px;padding:11px 13px;font-size:13px;color:#fff;outline:none;transition:all 0.2s;}
+    .input-wrapper .form-control{padding-right:36px;}
+    .form-control:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(37,99,235,0.28);}
+    .form-control::placeholder{color:#64748b;}
+    .password-toggle-btn{position:absolute;right:10px;background:transparent;border:none;color:#94a3b8;cursor:pointer;font-size:13px;padding:4px;}
+    .btn-submit{width:100%;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border:none;border-radius:10px;padding:12px 16px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all 0.15s;}
+    .btn-submit:hover:not(:disabled){filter:brightness(1.07);transform:translateY(-1px);}
+    .btn-submit:disabled{opacity:0.65;cursor:not-allowed;}
 
-    .login-footer{text-align:center;margin-top:20px;font-size:12px;color:#64748b;}
+    .section-kicker{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#94a3b8;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+    .quick-group{margin-bottom:14px;}
+    .quick-group-label{font-size:11px;font-weight:600;color:#cbd5e1;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;}
+    .quick-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
+    @media (max-width: 520px) { .quick-grid { grid-template-columns:1fr; } }
+
+    .demo-btn{width:100%;min-width:0;overflow:hidden;background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:9px 11px;text-align:left;cursor:pointer;transition:all 0.15s;display:flex;flex-direction:column;gap:3px;}
+    .demo-btn:hover{background:#1e293b;border-color:#10b981;transform:translateY(-1px);}
+    .demo-btn.owner-btn{border-color:rgba(124,58,237,0.45);background:linear-gradient(135deg,rgba(124,58,237,0.16),rgba(124,58,237,0.06));margin-bottom:10px;}
+    .demo-btn.owner-btn:hover{border-color:#7c3aed;}
+    .demo-btn-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+    .demo-user-name{font-size:12px;font-weight:600;color:#f1f5f9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .demo-user-sub{font-size:10.5px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .demo-role-badge{font-size:9px;font-weight:700;padding:2px 5px;border-radius:4px;text-transform:uppercase;letter-spacing:0.3px;flex-shrink:0;}
+    .badge-owner{background:rgba(124,92,246,0.22);color:#c4b5fd;border:1px solid rgba(124,92,246,0.35);}
+    .badge-admin{background:rgba(59,130,246,0.2);color:#93c5fd;border:1px solid rgba(59,130,246,0.3);}
+    .badge-supervisor{background:rgba(245,158,11,0.2);color:#fcd34d;border:1px solid rgba(245,158,11,0.3);}
+    .badge-agent{background:rgba(16,185,129,0.2);color:#6ee7b7;border:1px solid rgba(16,185,129,0.3);}
+    .login-footer{text-align:center;margin-top:16px;font-size:11px;color:#64748b;}
   </style>
 </head>
 <body>
@@ -175,188 +79,276 @@
     <div class="brand-header">
       <div class="brand-logo">🎙️</div>
       <h1 class="brand-title">Enterprise AI Call Centre</h1>
-      <p class="brand-subtitle">Multi-Tenant Voice Intelligence &amp; Agent Automation</p>
+      <p class="brand-subtitle">Multi-Tenant Voice Intelligence &amp; Agent Automation · Unified Login</p>
     </div>
 
-    <div class="card">
-      <p class="card-title">Choose your login type</p>
+    <div class="card" id="authCard">
+      <div class="main-grid">
+        <!-- Left Column: Unified Email/Password Sign In -->
+        <div>
+          <div class="section-kicker">
+            <span>Sign in with email</span>
+            <a href="/platform/login" style="color:#a78bfa;font-size:10px;text-decoration:none;text-transform:none;">Platform portal →</a>
+          </div>
 
-      <!-- Platform Owner -->
-      <a href="/platform/login" class="btn-platform">
-        <div class="btn-platform-icon">🛡️</div>
-        <div class="btn-platform-text">
-          <div class="btn-platform-title">Platform Owner</div>
-          <div class="btn-platform-sub">Global SaaS Administration Console</div>
+          <div id="alertBanner" class="alert-banner">
+            <span id="alertIcon">⚠️</span>
+            <div id="alertMsg"></div>
+          </div>
+
+          <form id="loginForm" onsubmit="handleUnifiedLogin(event)">
+            <div class="form-group">
+              <label class="form-label" for="emailInput">Email Address</label>
+              <input type="email" id="emailInput" class="form-control" placeholder="name@company.com" required autocomplete="email" />
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="passwordInput">Password</label>
+              <div class="input-wrapper">
+                <input type="password" id="passwordInput" class="form-control" placeholder="Enter your password" required autocomplete="current-password" />
+                <button type="button" id="togglePasswordBtn" class="password-toggle-btn" onclick="togglePasswordVisibility()" title="Show/Hide password">👁️</button>
+              </div>
+            </div>
+
+            <button type="submit" id="submitBtn" class="btn-submit">
+              <span id="btnText">Sign In →</span>
+            </button>
+          </form>
+
+
         </div>
-      </a>
 
-      <div class="divider"><span class="divider-text">or enter your company code or name</span></div>
+        <!-- Right Column: Clickable Auto-Fill & Sign-In Cards for All Users -->
+        <div>
+          <div class="section-kicker">
+            <span>⚡ Click any user to Auto-Fill &amp; Sign In</span>
+          </div>
 
-      <!-- Company login -->
-      <span class="company-section-label">Company Login</span>
-      <div class="company-input-row">
-        <input type="text" id="orgCodeInput" class="company-input"
-          placeholder="e.g. Sunrise Clinic or sunrise-clinic"
-          autocomplete="off"
-          onkeydown="if(event.key==='Enter') openCompanyLogin()" />
-        <button class="btn-company" onclick="openCompanyLogin()">Open →</button>
-      </div>
-      <div class="error-msg" id="errorMsg">No company with this code. Check the code your platform owner gave you.</div>
+          <button type="button" class="demo-btn owner-btn" onclick="selectQuickAccount('owner@callcentre.platform', 'OwnerPass123!')">
+            <div class="demo-btn-top">
+              <span class="demo-user-name">Platform Owner</span>
+              <span class="demo-role-badge badge-owner">OWNER</span>
+            </div>
+            <span class="demo-user-sub">owner@callcentre.platform · Global SaaS Console</span>
+          </button>
 
-      <!-- Company Directory Section -->
-      <div class="directory-section" id="directorySection" style="display:none;">
-        <div class="directory-header">
-          <span class="directory-title">🏢 Company Directory</span>
+          <div class="quick-group">
+            <div class="quick-group-label"><span>CityCare Hospital</span><span style="color:#64748b;font-weight:400;">citycare-hospital</span></div>
+            <div class="quick-grid">
+              <button type="button" class="demo-btn" onclick="selectQuickAccount('ananya.rao@citycare.demo', 'DemoPass123!')">
+                <div class="demo-btn-top"><span class="demo-user-name">Dr. Ananya Rao</span><span class="demo-role-badge badge-admin">ORG ADMIN</span></div>
+                <span class="demo-user-sub">ananya.rao@citycare.demo</span>
+              </button>
+              <button type="button" class="demo-btn" onclick="selectQuickAccount('vikram.shetty@citycare.demo', 'DemoPass123!')">
+                <div class="demo-btn-top"><span class="demo-user-name">Vikram Shetty</span><span class="demo-role-badge badge-supervisor">SUPERVISOR</span></div>
+                <span class="demo-user-sub">vikram.shetty@citycare.demo</span>
+              </button>
+              <button type="button" class="demo-btn" onclick="selectQuickAccount('priya.nair@citycare.demo', 'DemoPass123!')">
+                <div class="demo-btn-top"><span class="demo-user-name">Priya Nair</span><span class="demo-role-badge badge-agent">AGENT</span></div>
+                <span class="demo-user-sub">priya.nair@citycare.demo</span>
+              </button>
+              <button type="button" class="demo-btn" onclick="selectQuickAccount('rahul.menon@citycare.demo', 'DemoPass123!')">
+                <div class="demo-btn-top"><span class="demo-user-name">Rahul Menon</span><span class="demo-role-badge badge-agent">AGENT</span></div>
+                <span class="demo-user-sub">rahul.menon@citycare.demo</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="quick-group" style="margin-bottom:0;">
+            <div class="quick-group-label"><span>QuickBank</span><span style="color:#64748b;font-weight:400;">quickbank</span></div>
+            <div class="quick-grid">
+              <button type="button" class="demo-btn" onclick="selectQuickAccount('nikhil.bansal@quickbank.demo', 'DemoPass123!')">
+                <div class="demo-btn-top"><span class="demo-user-name">Nikhil Bansal</span><span class="demo-role-badge badge-admin">ORG ADMIN</span></div>
+                <span class="demo-user-sub">Bank Admin · nikhil.bansal@quickbank.demo</span>
+              </button>
+              <button type="button" class="demo-btn" onclick="selectQuickAccount('shreya.deshmukh@quickbank.demo', 'DemoPass123!')">
+                <div class="demo-btn-top"><span class="demo-user-name">Shreya Deshmukh</span><span class="demo-role-badge badge-supervisor">SUPERVISOR</span></div>
+                <span class="demo-user-sub">Bank Supervisor · shreya.deshmukh@quickbank.demo</span>
+              </button>
+              <button type="button" class="demo-btn" onclick="selectQuickAccount('divya.pillai@quickbank.demo', 'DemoPass123!')">
+                <div class="demo-btn-top"><span class="demo-user-name">Divya Pillai</span><span class="demo-role-badge badge-agent">AGENT</span></div>
+                <span class="demo-user-sub">Bank Agent · divya.pillai@quickbank.demo</span>
+              </button>
+              <button type="button" class="demo-btn" onclick="selectQuickAccount('imran.qureshi@quickbank.demo', 'DemoPass123!')">
+                <div class="demo-btn-top"><span class="demo-user-name">Imran Qureshi</span><span class="demo-role-badge badge-agent">AGENT</span></div>
+                <span class="demo-user-sub">Bank Agent · imran.qureshi@quickbank.demo</span>
+              </button>
+            </div>
+          </div>
         </div>
-        <input type="text" id="directorySearchInput" class="directory-search"
-          placeholder="Filter companies by name or code..."
-          oninput="filterDirectory()" />
-        <div class="company-grid" id="companyGrid">
-          <div class="directory-empty">Loading companies...</div>
-        </div>
       </div>
+    </div>
 
-      <!-- Quick Credentials Reference for Seeded Demo Accounts (Shown only when DEMO_MODE is true) -->
-      <div id="demoAccountsBox">
-        <div style="font-size:12px; color:#94a3b8; font-weight:600; margin-bottom:8px;">Demo Roles:</div>
-        <div style="display:flex; flex-direction:column; gap:4px; font-size:11px; color:#64748b;">
-          <span>• <strong>Platform Owner</strong>: owner@callcentre.platform</span>
-          <span>• <strong>Bank Admin</strong>: admin@meridianbank.com (Meridian Trust Bank)</span>
-          <span>• <strong>Bank Supervisor</strong>: supervisor@meridianbank.com</span>
-          <span>• <strong>Bank Agent</strong>: agent.john@meridianbank.com</span>
-          <span>• <strong>Clinic Admin</strong>: priya@sunriseclinic.com (Sunrise Clinic)</span>
-          <span>• <strong>QuickCart Admin</strong>: rohan@quickcart.com (QuickCart Store)</span>
+    <!-- Forced Password Change Card -->
+    <div class="card" id="changePasswordCard" style="display:none;max-width:440px;margin:0 auto;">
+      <div style="text-align:center;margin-bottom:14px;">
+        <h2 style="font-size:18px;font-weight:700;color:#fff;margin-bottom:4px;">Set Your New Password</h2>
+        <p style="font-size:12px;color:#94a3b8;">Replace your temporary password before entering your workspace.</p>
+      </div>
+      <div id="cpAlertBanner" class="alert-banner">
+        <span id="cpAlertMsg"></span>
+      </div>
+      <form id="changePasswordForm" onsubmit="handleForcedPasswordChange(event)">
+        <div class="form-group">
+          <label class="form-label" for="cpCurrentPassword">Current Temporary Password</label>
+          <input type="password" id="cpCurrentPassword" class="form-control" required />
         </div>
-      </div>
-
-      <!-- Hidden standard form inputs for backward compatibility with automated test suites -->
-      <div style="display:none;" aria-hidden="true">
-        <input type="email" id="emailInput" placeholder="email" />
-        <input type="password" id="passwordInput" placeholder="password" />
-      </div>
+        <div class="form-group">
+          <label class="form-label" for="cpNewPassword">New Password (min 6 characters)</label>
+          <input type="password" id="cpNewPassword" class="form-control" required minlength="6" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="cpConfirmPassword">Confirm New Password</label>
+          <input type="password" id="cpConfirmPassword" class="form-control" required minlength="6" />
+        </div>
+        <button type="submit" id="cpSubmitBtn" class="btn-submit"><span id="cpBtnText">Update Password &amp; Enter →</span></button>
+      </form>
     </div>
 
     <div class="login-footer">Protected by RBAC Multi-Tenant JWT Isolation &bull; Antigravity 2.0</div>
   </div>
 
   <script>
-    let allCompanies = [];
+    const ROLE_HOME = {
+      platform_owner: '/platform-owner',
+      org_admin: '/dashboard',
+      supervisor: '/queues',
+      agent: '/softphone'
+    };
 
-    function normaliseLookup(raw) {
-      if (!raw) return "";
-      return raw.trim().replace(/\s+/g, '-').toLowerCase();
+    sessionStorage.setItem('login_url', '/login');
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('error') === 'session_expired') {
+        showAlert('Your session has expired. Please sign in again.', 'warning');
+      } else if (params.get('error') === 'unauthorized') {
+        showAlert('You must sign in to access that page.', 'warning');
+      }
+    });
+
+    function togglePasswordVisibility() {
+      const p = document.getElementById('passwordInput');
+      const b = document.getElementById('togglePasswordBtn');
+      p.type = p.type === 'password' ? 'text' : 'password';
+      b.textContent = p.type === 'password' ? '👁️' : '🔒';
     }
 
-    async function openCompanyLogin() {
-      const inputVal = document.getElementById('orgCodeInput').value;
-      const code = normaliseLookup(inputVal);
-      const errMsg = document.getElementById('errorMsg');
-      errMsg.style.display = 'none';
+    function showAlert(msg, type = 'error') {
+      const banner = document.getElementById('alertBanner');
+      document.getElementById('alertIcon').textContent = type === 'warning' ? '⚠️' : '🚫';
+      document.getElementById('alertMsg').textContent = msg;
+      banner.className = `alert-banner ${type}`;
+    }
 
-      if (!code) {
-        document.getElementById('orgCodeInput').focus();
+    function hideAlert() {
+      document.getElementById('alertBanner').className = 'alert-banner';
+    }
+
+    function selectQuickAccount(email, password) {
+      document.getElementById('emailInput').value = email;
+      document.getElementById('passwordInput').value = password;
+      hideAlert();
+      handleUnifiedLogin(new Event('submit'));
+    }
+
+    async function handleUnifiedLogin(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      hideAlert();
+      const email = document.getElementById('emailInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+      if (!email || !password) {
+        showAlert('Please enter both email and password.');
         return;
       }
+      const btn = document.getElementById('submitBtn');
+      const btnText = document.getElementById('btnText');
+      btn.disabled = true;
+      btnText.textContent = 'Signing in...';
 
-      // Public lookup: returns only branding, case-insensitive, spaces turned to hyphens
       try {
-        const res = await fetch(`/api/v1/public/organisations/${encodeURIComponent(code)}/branding`);
+        const body = new URLSearchParams();
+        body.append('username', email);
+        body.append('password', password);
+        const res = await fetch('/api/v1/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body
+        });
         if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          errMsg.textContent = data.detail || "No company with this code. Check the code your platform owner gave you.";
-          errMsg.style.display = 'block';
+          let detail = 'Authentication failed.';
+          try { const d = await res.json(); detail = d.detail || detail; } catch (_) {}
+          showAlert(res.status === 401 ? 'Invalid email or password.' : detail);
+          btn.disabled = false;
+          btnText.textContent = 'Sign In →';
           return;
         }
-        // Direct to company login
-        window.location.href = `/c/${encodeURIComponent(code)}/login`;
+        const data = await res.json();
+        const token = data.access_token;
+        sessionStorage.setItem('access_token', token);
+        sessionStorage.setItem('token', token);
+        sessionStorage.setItem('login_url', '/login');
+
+        let userProfile = data.user;
+        try {
+          const meRes = await fetch('/api/v1/auth/me', { headers: { 'Authorization': `Bearer ${token}` } });
+          if (meRes.ok) userProfile = await meRes.json();
+        } catch (_) {}
+
+        sessionStorage.setItem('user', JSON.stringify(userProfile));
+        sessionStorage.setItem('user_role', userProfile.role);
+        sessionStorage.setItem('user_name', userProfile.full_name || userProfile.email);
+        sessionStorage.setItem('user_org', userProfile.organisation_name || 'Global Platform');
+        sessionStorage.setItem('user_org_id', userProfile.organisation_id || '');
+
+        const target = ROLE_HOME[userProfile.role] || '/dashboard';
+        if (userProfile.must_change_password) {
+          btn.disabled = false;
+          btnText.textContent = 'Sign In →';
+          document.getElementById('authCard').style.display = 'none';
+          document.getElementById('cpCurrentPassword').value = password;
+          document.getElementById('changePasswordCard').style.display = 'block';
+          window._pendingRedirectTarget = target;
+          return;
+        }
+        window.location.href = target;
       } catch (err) {
-        errMsg.textContent = "No company with this code. Check the code your platform owner gave you.";
-        errMsg.style.display = 'block';
+        showAlert('Network error during login. Please try again.');
+        btn.disabled = false;
+        btnText.textContent = 'Sign In →';
       }
     }
 
-    function renderCompanies(list) {
-      const grid = document.getElementById('companyGrid');
-      if (!grid) return;
-
-      if (!list || list.length === 0) {
-        grid.innerHTML = '<div class="directory-empty">No companies yet</div>';
+    async function handleForcedPasswordChange(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const cpAlert = document.getElementById('cpAlertBanner');
+      const cpMsg = document.getElementById('cpAlertMsg');
+      cpAlert.className = 'alert-banner';
+      const currentPass = document.getElementById('cpCurrentPassword').value;
+      const newPass = document.getElementById('cpNewPassword').value;
+      const confirmPass = document.getElementById('cpConfirmPassword').value;
+      if (newPass.length < 6 || newPass !== confirmPass) {
+        cpMsg.textContent = newPass.length < 6 ? 'Password must be at least 6 characters.' : 'Passwords do not match.';
+        cpAlert.className = 'alert-banner error';
         return;
       }
-
-      grid.innerHTML = list.map(c => {
-        const initial = (c.name || 'C').charAt(0).toUpperCase();
-        const colour = c.colour || '#2563eb';
-        // Only attempt to render <img> if logo is present and not a dead demo hostname
-        const hasValidLogo = c.logo && !c.logo.includes('.demo');
-        const avatarHtml = hasValidLogo
-          ? `<div class="company-avatar" style="background-image:url('${c.logo}'); background-color:${colour};"></div>`
-          : `<div class="company-avatar" style="background-color:${colour};">${initial}</div>`;
-
-        return `
-          <a href="/c/${encodeURIComponent(c.slug)}/login" class="company-card" title="Login to ${escapeHtml(c.name)}">
-            ${avatarHtml}
-            <div class="company-info">
-              <span class="company-name">${escapeHtml(c.name)}</span>
-              <span class="company-slug">${escapeHtml(c.slug)}</span>
-            </div>
-          </a>
-        `;
-      }).join('');
-    }
-
-    function filterDirectory() {
-      const q = (document.getElementById('directorySearchInput').value || '').trim().toLowerCase();
-      if (!q) {
-        renderCompanies(allCompanies);
-        return;
-      }
-      const filtered = allCompanies.filter(c => 
-        (c.name && c.name.toLowerCase().includes(q)) || 
-        (c.slug && c.slug.toLowerCase().includes(q))
-      );
-      renderCompanies(filtered);
-    }
-
-    function escapeHtml(str) {
-      if (!str) return "";
-      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-
-    // Refresh directory on load
-    async function loadDirectory() {
-      try {
-        const res = await fetch('/api/v1/public/organisations');
-        if (res.ok) {
-          allCompanies = await res.json();
-          document.getElementById('directorySection').style.display = 'block';
-          renderCompanies(allCompanies);
-        } else {
-          // If 404 or disabled, hide directory section
-          document.getElementById('directorySection').style.display = 'none';
-        }
-      } catch (err) {
-        document.getElementById('directorySection').style.display = 'none';
-      }
-    }
-
-    // Check config
-    fetch('/api/v1/public/config')
-      .then(r => r.json())
-      .then(cfg => {
-        if (cfg && cfg.demo_mode) {
-          const db = document.getElementById('demoAccountsBox');
-          if (db) db.style.display = 'block';
-        }
-        if (cfg && cfg.public_company_directory !== false) {
-          loadDirectory();
-        } else {
-          document.getElementById('directorySection').style.display = 'none';
-        }
-      })
-      .catch(() => {
-        loadDirectory();
+      const token = sessionStorage.getItem('access_token');
+      const res = await fetch('/api/v1/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ current_password: currentPass, new_password: newPass })
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        cpMsg.textContent = err.detail || 'Could not update password.';
+        cpAlert.className = 'alert-banner error';
+        return;
+      }
+      const updatedUser = await res.json();
+      updatedUser.must_change_password = false;
+      sessionStorage.setItem('user', JSON.stringify(updatedUser));
+      window.location.href = window._pendingRedirectTarget || '/dashboard';
+    }
   </script>
 </body>
 </html>

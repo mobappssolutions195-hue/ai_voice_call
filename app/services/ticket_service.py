@@ -348,15 +348,17 @@ class TicketService:
             db.add(audit)
 
         if update_in.category:
-            ticket.category = update_in.category.value
+            ticket.category = update_in.category.value if hasattr(update_in.category, "value") else str(update_in.category)
         if update_in.assigned_to_id is not None:
-            ticket.assigned_to_id = update_in.assigned_to_id
+            ticket.assigned_to_id = update_in.assigned_to_id or None
         if update_in.department_id is not None:
-            ticket.department_id = update_in.department_id
+            ticket.department_id = update_in.department_id or None
         if update_in.resolution_notes is not None:
             ticket.resolution_notes = update_in.resolution_notes
         if update_in.escalation_reason is not None:
             ticket.escalation_reason = update_in.escalation_reason
+        if getattr(update_in, "sla_due_date", None) is not None:
+            ticket.sla_due_date = update_in.sla_due_date
 
         db.commit()
         db.refresh(ticket)

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tickets · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Tickets</h1>
+        <p class="helix-page-sub">Search, filter, escalate, and resolve tenant support tickets.</p>
+      </div>
+      <button type="button" class="helix-btn-primary" id="newTicketBtn">+ New ticket</button>
+    </div>
+
+    <div class="helix-tabs" id="statusTabs"></div>
+
+    <div class="helix-filter-bar">
+      <input type="text" class="helix-input" id="searchInput" placeholder="Search reference, subject, customer…" style="min-width:240px;flex:1;" />
+      <select class="helix-select" id="priorityFilter">
+        <option value="">All priorities</option>
+        <option value="Urgent">Urgent</option>
+        <option value="High">High</option>
+        <option value="Medium">Normal / Medium</option>
+        <option value="Low">Low</option>
+      </select>
+      <select class="helix-select" id="categoryFilter">
+        <option value="">All categories</option>
+      </select>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+        <input type="checkbox" id="breachedOnly" /> Breached only
+      </label>
+    </div>
+
+    <div class="helix-table-wrap">
+      <table class="helix-table">
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Subject</th>
+            <th>Customer</th>
+            <th>Category</th>
+            <th>Priority</th>
+            <th>Status</th>
+            <th>Owner</th>
+            <th>SLA</th>
+          </tr>
+        </thead>
+        <tbody id="ticketRows">
+          <tr><td colspan="8" class="helix-empty">Loading tickets…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <div class="helix-modal-backdrop" id="newTicketModal">
+    <div class="helix-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 class="display-title" style="margin:0;font-size:26px;">Create ticket</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeModal()">Close</button>
+      </div>
+      <form id="newTicketForm">
+        <div class="helix-form-group"><label class="helix-form-label">Customer name</label><input class="helix-input" id="ntName" required style="width:100%;" /></div>
+        <div class="helix-form-group"><label class="helix-form-label">Phone</label><input class="helix-input" id="ntPhone" required style="width:100%;" /></div>
+        <div class="helix-form-group"><label class="helix-form-label">Subject</label><input class="helix-input" id="ntSubject" required style="width:100%;" /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="helix-form-group"><label class="helix-form-label">Category</label><input class="helix-input" id="ntCategory" value="General" style="width:100%;" /></div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">Priority</label>
+            <select class="helix-select" id="ntPriority" style="width:100%;">
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+              <option value="High">High</option>
+              <option value="Urgent">Urgent</option>
+            </select>
+          </div>
+        </div>
+        <div class="helix-form-group"><label class="helix-form-label">Description</label><textarea class="helix-textarea" id="ntDesc" rows="3" required style="width:100%;"></textarea></div>
+        <button type="submit" class="helix-btn-primary" style="width:100%;">Create ticket</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    const STATUSES = ['All', 'New', 'Open', 'Assigned', 'Pending Customer', 'Escalated', 'Resolved', 'Closed'];
+    let activeStatus = 'All';
+    let allTickets = [];
+
+    function badgeForPriority(p) {
+      if (p === 'Urgent' || p === 'High') return 'danger';
+      if (p === 'Medium') return 'info';
+      return '';
+    }
+    function badgeForStatus(s) {
+      if (s === 'Escalated') return 'danger';
+      if (s === 'Resolved' || s === 'Closed') return 'success';
+      if (s === 'Pending Customer') return 'warning';
+      return 'info';
+    }
+
+    function renderTabs() {
+      const counts = { All: allTickets.length };
+      STATUSES.slice(1).forEach(st => {
+        counts[st] = allTickets.filter(t => t.status === st).length;
+      });
+      document.getElementById('statusTabs').innerHTML = STATUSES.map(st => `
+        <button type="button" class="helix-tab ${activeStatus === st ? 'active' : ''}" onclick="setStatus('${st}')">
+          ${st === 'Pending Customer' ? 'Pending customer' : st} ${counts[st]}
+        </button>
+      `).join('');
+    }
+
+    function renderCategories() {
+      const sel = document.getElementById('categoryFilter');
+      const cur = sel.value;
+      const cats = [...new Set(allTickets.map(t => t.category).filter(Boolean))].sort();
+      sel.innerHTML = '<option value="">All categories</option>' + cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      if (cats.includes(cur)) sel.value = cur;
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const prio = document.getElementById('priorityFilter').value;
+      const cat = document.getElementById('categoryFilter').value;
+      const breached = document.getElementById('breachedOnly').checked;
+
+      const filtered = allTickets.filter(t => {
+        if (activeStatus !== 'All' && t.status !== activeStatus) return false;
+        if (prio && t.priority !== prio) return false;
+        if (cat && t.category !== cat) return false;
+        if (breached && !t.is_sla_breached) return false;
+        if (q) {
+          const hay = `${t.ticket_number} ${t.subject} ${t.customer_name} ${t.category}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('ticketRows');
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="helix-empty">No tickets match the current filters.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = filtered.map(t => {
+        const dueStr = t.sla_due_date ? new Date(t.sla_due_date).toLocaleString([], { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '—';
+        return `
+          <tr style="cursor:pointer;" onclick="window.location.href='/tickets/${esc(t.id)}'">
+            <td><strong>${esc(t.ticket_number)}</strong></td>
+            <td>${esc(t.subject)}</td>
+            <td>${esc(t.customer_name)}</td>
+            <td>${esc(t.category)}</td>
+            <td><span class="helix-badge ${badgeForPriority(t.priority)}">${esc(t.priority)}</span></td>
+            <td><span class="helix-badge ${badgeForStatus(t.status)}">${esc(t.status)}</span></td>
+            <td>${esc(t.assigned_to_name || 'Unassigned')}</td>
+            <td>${dueStr}${t.is_sla_breached ? ' · <span class="helix-badge danger">breached</span>' : ''}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function setStatus(st) {
+      activeStatus = st;
+      renderTabs();
+      renderTable();
+    }
+
+    async function loadTickets() {
+      const res = await fetch('/api/v1/tickets/?limit=200');
+      if (!res.ok) return;
+      allTickets = await res.json();
+      renderTabs();
+      renderCategories();
+      renderTable();
+    }
+
+    function closeModal() { document.getElementById('newTicketModal').classList.remove('open'); }
+    document.getElementById('newTicketBtn').addEventListener('click', () => {
+      document.getElementById('newTicketModal').classList.add('open');
+    });
+    document.getElementById('newTicketForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/v1/tickets/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customer_name: document.getElementById('ntName').value,
+          customer_phone: document.getElementById('ntPhone').value,
+          subject: document.getElementById('ntSubject').value,
+          category: document.getElementById('ntCategory').value || 'General',
+          priority: document.getElementById('ntPriority').value,
+          description: document.getElementById('ntDesc').value,
+          source_channel: 'web',
+        }),
+      });
+      if (res.ok) {
+        closeModal();
+        e.target.reset();
+        loadTickets();
+      }
+    });
+
+    ['searchInput', 'priorityFilter', 'categoryFilter', 'breachedOnly'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderTable);
+      document.getElementById(id).addEventListener('change', renderTable);
+    });
+
+    loadTickets();
+  </script>
+</body>
+</html>
+

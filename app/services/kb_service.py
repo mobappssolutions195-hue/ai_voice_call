@@ -370,3 +370,90 @@ class KnowledgeBaseService:
         return scoped_query(db, UnansweredQuestion, tenant_id=organisation_id).order_by(
             UnansweredQuestion.created_at.desc()
         ).all()
+
+    @staticmethod
+    def update_faq(
+        db: Session,
+        organisation_id: str,
+        faq_id: str,
+        faq_update: FAQItemUpdate
+    ) -> FAQItem:
+        faq = scoped_query(db, FAQItem, tenant_id=organisation_id).filter(FAQItem.id == faq_id).first()
+        if not faq:
+            raise ResourceNotFoundException("FAQItem")
+        if faq_update.question is not None:
+            faq.question = faq_update.question
+        if faq_update.answer is not None:
+            faq.answer = faq_update.answer
+        if faq_update.category is not None:
+            faq.category = faq_update.category
+        if faq_update.category_id is not None:
+            faq.category_id = faq_update.category_id
+        faq.version = (faq.version or 1) + 1
+        if faq.is_published:
+            KnowledgeBaseService._embed_faq_chunk(db, faq)
+        db.commit()
+        db.refresh(faq)
+        return faq
+
+    @staticmethod
+    def delete_faq(db: Session, organisation_id: str, faq_id: str) -> str:
+        faq = scoped_query(db, FAQItem, tenant_id=organisation_id).filter(FAQItem.id == faq_id).first()
+        if not faq:
+            raise ResourceNotFoundException("FAQItem")
+        q_title = faq.question
+        db.query(DocumentChunk).filter(DocumentChunk.faq_id == faq.id).delete()
+        db.delete(faq)
+        db.commit()
+        return q_title
+
+    @staticmethod
+    def delete_document(db: Session, organisation_id: str, doc_id: str) -> str:
+        doc = scoped_query(db, Document, tenant_id=organisation_id).filter(Document.id == doc_id).first()
+        if not doc:
+            raise ResourceNotFoundException("Document")
+        d_title = doc.title
+        db.query(DocumentChunk).filter(DocumentChunk.document_id == doc.id).delete()
+        db.delete(doc)
+        db.commit()
+        return d_title
+
+    @staticmethod
+    def answer_unanswered(
+        db: Session,
+        organisation_id: str,
+        uq_id: str,
+        answer: str,
+        category: str = "General",
+        publish: bool = True,
+    ) -> tuple[UnansweredQuestion, FAQItem]:
+        uq = scoped_query(db, UnansweredQuestion, tenant_id=organisation_id).filter(UnansweredQuestion.id == uq_id).first()
+        if not uq:
+            raise ResourceNotFoundException("UnansweredQuestion")
+        status_enum = KBWorkflowStatus.PUBLISHED if publish else KBWorkflowStatus.DRAFT
+        faq = KnowledgeBaseService.create_faq(
+            db=db,
+            organisation_id=organisation_id,
+            faq_in=FAQItemCreate(
+                question=uq.question,
+                answer=answer,
+                category=category or "General",
+                status=status_enum,
+            ),
+        )
+        uq.status = "added_to_kb"
+        uq.resolution_notes = f"Converted to FAQ ({faq.id})"
+        db.commit()
+        db.refresh(uq)
+        return uq, faq
+
+    @staticmethod
+    def dismiss_unanswered(db: Session, organisation_id: str, uq_id: str) -> UnansweredQuestion:
+        uq = scoped_query(db, UnansweredQuestion, tenant_id=organisation_id).filter(UnansweredQuestion.id == uq_id).first()
+        if not uq:
+            raise ResourceNotFoundException("UnansweredQuestion")
+        uq.status = "dismissed"
+        uq.resolution_notes = "Dismissed by administrator"
+        db.commit()
+        db.refresh(uq)
+        return uq

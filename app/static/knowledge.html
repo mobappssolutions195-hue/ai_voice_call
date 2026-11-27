@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Knowledge base · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Knowledge base</h1>
+        <p class="helix-page-sub">Only published items may be used by the assistant</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="helix-btn-ghost" id="uploadDocBtn">&#8679; Upload document</button>
+        <button type="button" class="helix-btn-primary" id="newFaqBtn">+ New answer</button>
+      </div>
+    </div>
+
+    <div class="helix-tabs" id="kbFilterTabs">
+      <button type="button" class="helix-tab active" onclick="setStatusFilter('all', this)">All</button>
+      <button type="button" class="helix-tab" onclick="setStatusFilter('published', this)">Published</button>
+      <button type="button" class="helix-tab" onclick="setStatusFilter('draft', this)">Draft</button>
+    </div>
+
+    <div class="helix-two-col" style="grid-template-columns:1.35fr 1fr;align-items:start;">
+      <section class="helix-card">
+        <div id="kbList"><div class="helix-empty">Loading knowledge base…</div></div>
+      </section>
+
+      <section class="helix-card">
+        <h2 class="helix-section-title">Unanswered questions</h2>
+        <p class="helix-page-sub" style="margin:-6px 0 14px;">Questions the AI could not answer reliably — turn them into published knowledge or dismiss.</p>
+        <div id="unansweredList"><div class="helix-empty">Loading…</div></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="helix-modal-backdrop" id="faqModal">
+    <div class="helix-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 class="display-title" style="margin:0;font-size:26px;" id="faqModalTitle">New answer</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeFaqModal()">Close</button>
+      </div>
+      <form id="faqForm">
+        <input type="hidden" id="editFaqId" />
+        <div class="helix-form-group"><label class="helix-form-label">Question</label><input class="helix-input" id="fQuestion" required style="width:100%;" /></div>
+        <div class="helix-form-group"><label class="helix-form-label">Approved answer</label><textarea class="helix-textarea" id="fAnswer" rows="4" required style="width:100%;"></textarea></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="helix-form-group"><label class="helix-form-label">Category</label><input class="helix-input" id="fCategory" value="General" style="width:100%;" /></div>
+          <div class="helix-form-group" id="fStatusWrap">
+            <label class="helix-form-label">Initial status</label>
+            <select class="helix-select" id="fStatus" style="width:100%;">
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="helix-btn-primary" style="width:100%;">Save answer</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="helix-modal-backdrop" id="uploadModal">
+    <div class="helix-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 class="display-title" style="margin:0;font-size:26px;">Upload document</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeUploadModal()">Close</button>
+      </div>
+      <form id="uploadForm">
+        <div class="helix-form-group"><label class="helix-form-label">Policy file (.txt, .md, .pdf)</label><input type="file" id="uFile" accept=".txt,.md,.pdf" required class="helix-input" style="width:100%;" /></div>
+        <div class="helix-form-group"><label class="helix-form-label">Category</label><input class="helix-input" id="uCategory" value="Policy" style="width:100%;" /></div>
+        <button type="submit" class="helix-btn-primary" style="width:100%;">Upload draft document</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="helix-modal-backdrop" id="answerUqModal">
+    <div class="helix-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 class="display-title" style="margin:0;font-size:26px;">Answer customer question</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeUqModal()">Close</button>
+      </div>
+      <form id="answerUqForm">
+        <input type="hidden" id="uqIdInput" />
+        <div id="uqQuestionLabel" style="font-weight:600;font-size:14px;margin-bottom:12px;"></div>
+        <div class="helix-form-group"><label class="helix-form-label">Approved KB answer</label><textarea class="helix-textarea" id="uqAnsInput" rows="4" required style="width:100%;"></textarea></div>
+        <div class="helix-form-group"><label class="helix-form-label">Category</label><input class="helix-input" id="uqCatInput" value="FAQ" style="width:100%;" /></div>
+        <button type="submit" class="helix-btn-primary" style="width:100%;">Publish to Knowledge Base</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    let faqs = [];
+    let docs = [];
+    let unanswered = [];
+    let statusFilter = 'all';
+
+    function setStatusFilter(val, btn) {
+      statusFilter = val;
+      document.querySelectorAll('#kbFilterTabs .helix-tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderKB();
+    }
+
+    async function loadKB() {
+      const [fRes, dRes, uRes] = await Promise.all([
+        fetch('/api/v1/kb/faqs'),
+        fetch('/api/v1/kb/documents'),
+        fetch('/api/v1/kb/unanswered'),
+      ]);
+      if (fRes.ok) faqs = await fRes.json();
+      if (dRes.ok) docs = await dRes.json();
+      if (uRes.ok) unanswered = await uRes.json();
+      renderKB();
+      renderUnanswered();
+    }
+
+    function renderKB() {
+      const match = s => statusFilter === 'all' || s === statusFilter;
+      const fRows = faqs.filter(f => match(f.status));
+      const dRows = docs.filter(d => match(d.status));
+      const el = document.getElementById('kbList');
+      if (!fRows.length && !dRows.length) {
+        el.innerHTML = '<div class="helix-empty">No knowledge items match this filter.</div>';
+        return;
+      }
+      const faqHtml = fRows.map(f => {
+        const isPub = f.status === 'published';
+        const nextSt = isPub ? 'draft' : 'published';
+        return `
+          <div class="helix-list-item" style="display:block;padding:16px;margin-bottom:12px;">
+            <div style="font-weight:600;font-size:14px;margin-bottom:6px;">${esc(f.question)}</div>
+            <div style="font-size:13px;color:var(--muted-foreground);line-height:1.5;margin-bottom:10px;">${esc(f.answer)}</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="helix-badge ${isPub ? 'success' : 'warning'}">${esc(String(f.status).toUpperCase())}</span>
+                <span class="helix-badge">v${f.version || 1}</span>
+                <span class="helix-badge">${esc(f.category || 'General')}</span>
+                <span style="font-size:11px;color:var(--muted-foreground);">updated ${f.updated_at ? new Date(f.updated_at).toLocaleDateString() : ''}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button type="button" class="helix-btn-ghost" style="padding:4px 10px;font-size:12px;" onclick="toggleFaqStatus('${esc(f.id)}', '${nextSt}')">${isPub ? 'Unpublish' : 'Publish'}</button>
+                <button type="button" class="helix-btn-ghost" style="padding:4px 10px;font-size:12px;" onclick="openEditFaq('${esc(f.id)}')">Edit</button>
+                <button type="button" class="helix-btn-ghost" style="padding:4px 10px;font-size:12px;color:var(--status-danger);" onclick="deleteFaq('${esc(f.id)}')">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const docHtml = dRows.map(d => {
+        const isPub = d.status === 'published';
+        const nextSt = isPub ? 'draft' : 'published';
+        return `
+          <div class="helix-list-item" style="display:block;padding:16px;margin-bottom:12px;">
+            <div style="font-weight:600;font-size:14px;margin-bottom:6px;">[Document] ${esc(d.title)}</div>
+            <div style="font-size:13px;color:var(--muted-foreground);line-height:1.5;margin-bottom:10px;">${esc((d.content || '').slice(0, 220))}${(d.content || '').length > 220 ? '…' : ''}</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="helix-badge ${isPub ? 'success' : 'warning'}">${esc(String(d.status).toUpperCase())}</span>
+                <span class="helix-badge">v${d.version || 1}</span>
+                <span class="helix-badge">${esc(d.category || 'Policy')}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button type="button" class="helix-btn-ghost" style="padding:4px 10px;font-size:12px;" onclick="toggleDocStatus('${esc(d.id)}', '${nextSt}')">${isPub ? 'Unpublish' : 'Publish'}</button>
+                <button type="button" class="helix-btn-ghost" style="padding:4px 10px;font-size:12px;color:var(--status-danger);" onclick="deleteDoc('${esc(d.id)}')">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      el.innerHTML = faqHtml + docHtml;
+    }
+
+    function renderUnanswered() {
+      const unresolved = unanswered.filter(u => u.status === 'unresolved');
+      const el = document.getElementById('unansweredList');
+      if (!unresolved.length) {
+        el.innerHTML = '<div class="helix-empty">No unanswered customer questions right now.</div>';
+        return;
+      }
+      el.innerHTML = unresolved.map(u => `
+        <div class="helix-list-item" style="display:block;padding:14px;margin-bottom:10px;">
+          <div style="font-size:13px;font-weight:500;margin-bottom:8px;">${esc(u.question)}</div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:11px;color:var(--muted-foreground);">
+            <span class="helix-badge info">${esc(String(u.channel || 'voice').toUpperCase())}</span>
+            <span>${u.created_at ? new Date(u.created_at).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : ''}</span>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="helix-btn-primary" style="padding:6px 12px;font-size:12px;" onclick="openAnswerUq('${esc(u.id)}')">&#10003; Answer it</button>
+            <button type="button" class="helix-btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="dismissUq('${esc(u.id)}')">Dismiss</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function toggleFaqStatus(id, status) {
+      await fetch(`/api/v1/kb/faqs/${id}/workflow`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      loadKB();
+    }
+
+    async function toggleDocStatus(id, status) {
+      await fetch(`/api/v1/kb/documents/${id}/workflow`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      loadKB();
+    }
+
+    async function deleteFaq(id) {
+      await fetch(`/api/v1/kb/faqs/${id}`, { method: 'DELETE' });
+      loadKB();
+    }
+
+    async function deleteDoc(id) {
+      await fetch(`/api/v1/kb/documents/${id}`, { method: 'DELETE' });
+      loadKB();
+    }
+
+    async function dismissUq(id) {
+      await fetch(`/api/v1/kb/unanswered/${id}/dismiss`, { method: 'POST' });
+      loadKB();
+    }
+
+    function openEditFaq(id) {
+      const f = faqs.find(x => x.id === id);
+      if (!f) return;
+      document.getElementById('editFaqId').value = f.id;
+      document.getElementById('faqModalTitle').textContent = 'Edit answer';
+      document.getElementById('fQuestion').value = f.question;
+      document.getElementById('fAnswer').value = f.answer;
+      document.getElementById('fCategory').value = f.category || 'General';
+      document.getElementById('fStatusWrap').style.display = 'none';
+      document.getElementById('faqModal').classList.add('open');
+    }
+
+    function closeFaqModal() { document.getElementById('faqModal').classList.remove('open'); }
+    document.getElementById('newFaqBtn').addEventListener('click', () => {
+      document.getElementById('editFaqId').value = '';
+      document.getElementById('faqModalTitle').textContent = 'New answer';
+      document.getElementById('faqForm').reset();
+      document.getElementById('fCategory').value = 'General';
+      document.getElementById('fStatusWrap').style.display = '';
+      document.getElementById('faqModal').classList.add('open');
+    });
+
+    document.getElementById('faqForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('editFaqId').value;
+      const body = {
+        question: document.getElementById('fQuestion').value.trim(),
+        answer: document.getElementById('fAnswer').value.trim(),
+        category: document.getElementById('fCategory').value.trim() || 'General',
+      };
+      if (!editId) body.status = document.getElementById('fStatus').value;
+      const res = await fetch(editId ? `/api/v1/kb/faqs/${editId}` : '/api/v1/kb/faqs', {
+        method: editId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) { closeFaqModal(); loadKB(); }
+    });
+
+    function closeUploadModal() { document.getElementById('uploadModal').classList.remove('open'); }
+    document.getElementById('uploadDocBtn').addEventListener('click', () => {
+      document.getElementById('uploadModal').classList.add('open');
+    });
+    document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fileInput = document.getElementById('uFile');
+      if (!fileInput.files.length) return;
+      const fd = new FormData();
+      fd.append('file', fileInput.files[0]);
+      fd.append('category', document.getElementById('uCategory').value || 'Policy');
+      const res = await fetch('/api/v1/kb/documents/upload', { method: 'POST', body: fd });
+      if (res.ok) { closeUploadModal(); e.target.reset(); loadKB(); }
+    });
+
+    function closeUqModal() { document.getElementById('answerUqModal').classList.remove('open'); }
+    function openAnswerUq(id) {
+      const u = unanswered.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('uqIdInput').value = u.id;
+      document.getElementById('uqQuestionLabel').textContent = u.question;
+      document.getElementById('uqAnsInput').value = '';
+      document.getElementById('answerUqModal').classList.add('open');
+    }
+    document.getElementById('answerUqForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('uqIdInput').value;
+      const res = await fetch(`/api/v1/kb/unanswered/${id}/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          answer: document.getElementById('uqAnsInput').value.trim(),
+          category: document.getElementById('uqCatInput').value.trim() || 'FAQ',
+          publish: true,
+        }),
+      });
+      if (res.ok) { closeUqModal(); loadKB(); }
+    });
+
+    loadKB();
+  </script>
+</body>
+</html>
+

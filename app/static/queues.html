@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supervisor monitor · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+  <style>
+    .escalated-danger-card {
+      border: 1px solid rgba(248, 113, 113, 0.42);
+      background: rgba(239, 68, 68, 0.06);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .overdue-pill {
+      color: var(--status-danger);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .slot-chip {
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      color: var(--foreground);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .slot-chip:hover { border-color: var(--primary); color: var(--primary); }
+  </style>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Supervisor monitor</h1>
+        <p class="helix-page-sub">Calls waiting and in progress, agent activity, and tickets that broke their SLA</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button type="button" class="helix-btn-ghost" id="slaSweepBtn">&#8635; Run SLA sweep</button>
+        <span class="helix-badge success">live</span>
+      </div>
+    </div>
+
+    <div id="sweepNotice" style="display:none;margin-bottom:16px;" class="helix-card"></div>
+
+    <div class="helix-kpi-grid" id="qKpiGrid"></div>
+
+    <div class="helix-two-col">
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <section class="helix-card">
+          <h2 class="helix-section-title">Calls</h2>
+          <p class="helix-page-sub" style="margin:-6px 0 12px;">Ringing for an agent, and calls in progress</p>
+          <div id="callsMonitor"><div class="helix-empty">Loading…</div></div>
+        </section>
+
+        <section class="helix-card">
+          <h2 class="helix-section-title">Waiting conversations</h2>
+          <p class="helix-page-sub" style="margin:-6px 0 12px;">Chat and WhatsApp callers queued for a human</p>
+          <div id="waitingConvs"><div class="helix-empty">Loading…</div></div>
+        </section>
+
+        <section class="helix-card">
+          <h2 class="helix-section-title">Escalated &amp; breached</h2>
+          <p class="helix-page-sub" style="margin:-6px 0 12px;">Past their SLA — reassign to an agent or a department</p>
+          <div id="escalatedList"><div class="helix-empty">Loading…</div></div>
+        </section>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <section class="helix-card">
+          <h2 class="helix-section-title">Agents</h2>
+          <p class="helix-page-sub" style="margin:-6px 0 12px;">Availability and current activity</p>
+          <div id="agentRoster"><div class="helix-empty">Loading…</div></div>
+        </section>
+
+        <section class="helix-card">
+          <h2 class="helix-section-title">SLA targets</h2>
+          <p class="helix-page-sub" style="margin:-6px 0 12px;">Minutes allowed per priority before the ticket is escalated</p>
+          <form id="slaForm">
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;">
+              <div class="helix-form-group"><label class="helix-form-label">Urgent</label><input class="helix-input" type="number" id="slaUrgent" min="1" style="width:100%;" /></div>
+              <div class="helix-form-group"><label class="helix-form-label">High</label><input class="helix-input" type="number" id="slaHigh" min="1" style="width:100%;" /></div>
+              <div class="helix-form-group"><label class="helix-form-label">Normal</label><input class="helix-input" type="number" id="slaNormal" min="1" style="width:100%;" /></div>
+              <div class="helix-form-group"><label class="helix-form-label">Low</label><input class="helix-input" type="number" id="slaLow" min="1" style="width:100%;" /></div>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0 16px;cursor:pointer;">
+              <input type="checkbox" id="slaAutoEsc" /> Escalate breached tickets automatically
+            </label>
+            <button type="submit" class="helix-btn-primary">Save policy</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div class="helix-modal-backdrop" id="reschedModal">
+    <div class="helix-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 class="display-title" style="margin:0;font-size:24px;">Reschedule appointment</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeReschedModal()">Close</button>
+      </div>
+      <div id="reschedMeta" style="font-size:13px;color:var(--muted-foreground);margin-bottom:14px;"></div>
+      <form id="reschedForm">
+        <input type="hidden" id="reschedTicketId" />
+        <div class="helix-form-group">
+          <label class="helix-form-label">New appointment slot</label>
+          <input class="helix-input" id="reschedSlot" required placeholder="e.g. Tomorrow 3:00 PM — Cardiology" style="width:100%;" />
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+            <button type="button" class="slot-chip" onclick="pickSlot('Tomorrow 11:00 AM — OPD')">Tomorrow 11:00 AM</button>
+            <button type="button" class="slot-chip" onclick="pickSlot('Tomorrow 3:00 PM — Afternoon slot')">Tomorrow 3:00 PM</button>
+            <button type="button" class="slot-chip" onclick="pickSlot('Next available morning slot (9:30 AM)')">Morning 9:30 AM</button>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="helix-form-group">
+            <label class="helix-form-label">Assign to agent</label>
+            <select class="helix-select" id="reschedAgent" style="width:100%;"></select>
+          </div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">Route to department</label>
+            <select class="helix-select" id="reschedDept" style="width:100%;"></select>
+          </div>
+        </div>
+        <div class="helix-form-group">
+          <label class="helix-form-label">Note for patient / audit log</label>
+          <input class="helix-input" id="reschedReason" placeholder="Confirmed alternate consultant availability" style="width:100%;" />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 16px;cursor:pointer;">
+          <input type="checkbox" id="reschedResolve" /> Mark ticket Resolved after rescheduling
+        </label>
+        <button type="submit" class="helix-btn-primary" style="width:100%;">Confirm reschedule</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    const currentUser = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+    const isOrgAdmin = currentUser.role === 'org_admin';
+    if (!isOrgAdmin) {
+      const m = document.getElementById('reschedModal');
+      if (m) m.remove();
+    }
+    let monitorData = null;
+
+    async function loadMonitor() {
+      const res = await fetch('/api/v1/queues/monitor');
+      if (!res.ok) return;
+      const d = await res.json();
+      monitorData = d;
+      const k = d.kpis;
+      document.getElementById('qKpiGrid').innerHTML = [
+        { label: 'CALLS WAITING', val: k.calls_waiting },
+        { label: 'CALLS IN PROGRESS', val: k.calls_in_progress },
+        { label: 'AGENTS AVAILABLE', val: `${k.agents_available}/${k.agents_total}` },
+        { label: 'ESCALATED / BREACHED', val: k.escalated_breached, accent: 'var(--status-danger)' },
+      ].map(c => `<div class="helix-kpi-card"><div class="helix-kpi-label">${c.label}</div><div class="helix-kpi-val" style="${c.accent ? 'color:' + c.accent : ''}">${c.val}</div></div>`).join('');
+
+      const callsHtml = `
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.05em;color:var(--muted-foreground);margin-bottom:6px;">WAITING FOR AN AGENT · ${d.calls_waiting.length}</div>
+        ${d.calls_waiting.length
+          ? d.calls_waiting.map(c => `<div class="helix-list-item"><div><strong>${esc(c.customer_name)}</strong> <span class="helix-badge warning">WAITING</span><div style="font-size:12px;color:var(--muted-foreground);">${esc(c.caller_number)} · ${esc(c.department_queue_name || 'General')}</div></div></div>`).join('')
+          : '<div style="font-size:13px;color:var(--muted-foreground);margin-bottom:12px;">No caller is holding right now.</div>'}
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.05em;color:var(--muted-foreground);margin:12px 0 6px;">IN PROGRESS · ${d.calls_in_progress.length}</div>
+        ${d.calls_in_progress.length
+          ? d.calls_in_progress.map(c => `<div class="helix-list-item"><div><strong>${esc(c.customer_name)}</strong> <span class="helix-badge info">IN PROGRESS</span><div style="font-size:12px;color:var(--muted-foreground);">${esc(c.caller_number)}</div></div></div>`).join('')
+          : '<div style="font-size:13px;color:var(--muted-foreground);">No agent is on a call.</div>'}
+      `;
+      document.getElementById('callsMonitor').innerHTML = callsHtml;
+
+      document.getElementById('waitingConvs').innerHTML = !d.waiting_conversations.length
+        ? '<div class="helix-empty">Nothing waiting. Every transfer found an agent.</div>'
+        : d.waiting_conversations.map(w => `
+          <div class="helix-list-item">
+            <div>
+              <div style="font-weight:600;font-size:13px;">${esc(w.customer_name)}</div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:12px;color:var(--muted-foreground);">
+                <span class="helix-badge info">${esc(w.channel)}</span>
+                <span class="helix-badge danger">${esc(w.status)}</span>
+                <span>${esc(w.ticket_number || '')}</span>
+                <span>&#9201; ${w.waiting_minutes}m waiting</span>
+              </div>
+            </div>
+            <button type="button" class="helix-btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="takeOver('${esc(w.id)}')">Take over</button>
+          </div>
+        `).join('');
+
+      const agentOpts = d.agents.map(a => `<option value="${esc(a.id)}">${esc(a.full_name)}</option>`).join('');
+      const deptOpts = d.departments.map(dep => `<option value="${esc(dep.id)}">${esc(dep.name)}</option>`).join('');
+
+      document.getElementById('escalatedList').innerHTML = !d.escalated_breached.length
+        ? '<div class="helix-empty">No escalated or breached tickets right now.</div>'
+        : d.escalated_breached.map(t => {
+            if (!isOrgAdmin) {
+              return `
+                <div class="helix-list-item" style="flex-wrap:wrap;">
+                  <div>
+                    <a href="/tickets/${esc(t.id)}" style="font-weight:600;color:var(--foreground);text-decoration:none;">${esc(t.ticket_number)} · ${esc(t.subject)}</a>
+                    <div style="font-size:12px;color:var(--muted-foreground);">${esc(t.customer_name)} · ${esc(t.priority)} · ${t.is_sla_breached ? 'SLA breached' : esc(t.status)}</div>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <select class="helix-select" onchange="reassignTicket('${esc(t.id)}', this.value, null)">
+                      <option value="">Reassign to agent…</option>${agentOpts}
+                    </select>
+                    <select class="helix-select" onchange="reassignTicket('${esc(t.id)}', null, this.value)">
+                      <option value="">Route to department…</option>${deptOpts}
+                    </select>
+                  </div>
+                </div>
+              `;
+            }
+            const prioLabel = t.priority === 'Medium' ? 'NORMAL' : String(t.priority || 'NORMAL').toUpperCase();
+            const overHtml = t.overdue_minutes > 0 ? `<span class="overdue-pill">&#9650; ${t.overdue_minutes}m over</span>` : '';
+            const reschedBtn = t.is_appointment
+              ? `<button type="button" class="helix-btn-primary" style="padding:7px 12px;font-size:12px;" onclick="openReschedModal('${esc(t.id)}')">Reschedule</button>`
+              : '';
+            return `
+              <div class="escalated-danger-card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;">
+                  <div>
+                    <a href="/tickets/${esc(t.id)}" style="font-weight:600;font-size:14px;color:var(--foreground);text-decoration:none;">${esc(t.subject)}</a>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;font-size:12px;color:var(--muted-foreground);">
+                      <span>${esc(t.ticket_number)}</span>
+                      <span class="helix-badge info">${esc(prioLabel)}</span>
+                      <span class="helix-badge danger">${esc(String(t.status || 'ESCALATED').toUpperCase())}</span>
+                      <span>${esc(t.assigned_to_name || 'Unassigned')}</span>
+                    </div>
+                  </div>
+                  ${overHtml}
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                  <select class="helix-select" style="flex:1;min-width:165px;" onchange="reassignTicket('${esc(t.id)}', this.value, null)">
+                    <option value="">Reassign to agent…</option>${agentOpts}
+                  </select>
+                  <select class="helix-select" style="flex:1;min-width:165px;" onchange="reassignTicket('${esc(t.id)}', null, this.value)">
+                    <option value="">Route to department…</option>${deptOpts}
+                  </select>
+                  ${reschedBtn}
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      document.getElementById('agentRoster').innerHTML = !d.agents.length
+        ? '<div class="helix-empty">No active agents found.</div>'
+        : d.agents.map(a => `
+          <div class="helix-list-item">
+            <div>
+              <div style="font-weight:600;">${esc(a.full_name)}</div>
+              <div style="font-size:12px;color:var(--muted-foreground);">${a.active_tickets} active ticket</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="helix-badge">${a.active_tickets} tickets</span>
+              <span class="helix-badge ${a.presence_status === 'available' ? 'success' : 'warning'}">${esc(a.presence_status)}</span>
+            </div>
+          </div>
+        `).join('');
+
+      document.getElementById('slaUrgent').value = d.sla_policy.urgent;
+      document.getElementById('slaHigh').value = d.sla_policy.high;
+      document.getElementById('slaNormal').value = d.sla_policy.normal;
+      document.getElementById('slaLow').value = d.sla_policy.low;
+      document.getElementById('slaAutoEsc').checked = !!d.sla_policy.auto_escalate_breached;
+    }
+
+    function pickSlot(v) { document.getElementById('reschedSlot').value = v; }
+    function closeReschedModal() { document.getElementById('reschedModal').classList.remove('open'); }
+    function openReschedModal(ticketId) {
+      if (!monitorData) return;
+      const t = (monitorData.escalated_breached || []).find(x => x.id === ticketId);
+      if (!t) return;
+      document.getElementById('reschedTicketId').value = t.id;
+      document.getElementById('reschedMeta').innerHTML = `<strong>${esc(t.ticket_number)}</strong> · ${esc(t.customer_name)} · ${esc(t.subject)}`;
+      document.getElementById('reschedSlot').value = '';
+      document.getElementById('reschedReason').value = '';
+      document.getElementById('reschedResolve').checked = false;
+      const aSel = document.getElementById('reschedAgent');
+      aSel.innerHTML = '<option value="">Keep current agent</option>' + monitorData.agents.map(a => `<option value="${esc(a.id)}">${esc(a.full_name)}</option>`).join('');
+      if (t.assigned_to_id) aSel.value = t.assigned_to_id;
+      const dSel = document.getElementById('reschedDept');
+      dSel.innerHTML = '<option value="">Keep current department</option>' + monitorData.departments.map(dep => `<option value="${esc(dep.id)}">${esc(dep.name)}</option>`).join('');
+      if (t.department_id) dSel.value = t.department_id;
+      document.getElementById('reschedModal').classList.add('open');
+    }
+
+    const _reschedFormEl = document.getElementById('reschedForm');
+    if (_reschedFormEl) _reschedFormEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ticketId = document.getElementById('reschedTicketId').value;
+      const res = await fetch(`/api/v1/queues/tickets/${ticketId}/reschedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          new_slot: document.getElementById('reschedSlot').value.trim(),
+          reason: document.getElementById('reschedReason').value.trim() || null,
+          assigned_to_id: document.getElementById('reschedAgent').value || null,
+          department_id: document.getElementById('reschedDept').value || null,
+          mark_resolved: document.getElementById('reschedResolve').checked,
+        }),
+      });
+      if (res.ok) {
+        const out = await res.json();
+        closeReschedModal();
+        const n = document.getElementById('sweepNotice');
+        n.style.display = 'block';
+        n.innerHTML = `<strong>Appointment rescheduled:</strong> ${esc(out.ticket_number)} updated to <em>${esc(out.new_slot)}</em> (${esc(out.ticket_status)}).`;
+        loadMonitor();
+      }
+    });
+
+    async function takeOver(sessionId) {
+      await fetch(`/api/v1/queues/conversations/${sessionId}/take-over`, { method: 'POST' });
+      loadMonitor();
+    }
+
+    async function reassignTicket(ticketId, agentId, deptId) {
+      if (!agentId && !deptId) return;
+      const body = {};
+      if (agentId) body.assigned_to_id = agentId;
+      if (deptId) body.department_id = deptId;
+      await fetch(`/api/v1/tickets/${ticketId}/reassign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      loadMonitor();
+    }
+
+    document.getElementById('slaSweepBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/v1/queues/sla-sweep', { method: 'POST' });
+      if (res.ok) {
+        const out = await res.json();
+        const n = document.getElementById('sweepNotice');
+        n.style.display = 'block';
+        n.innerHTML = `<strong>SLA sweep complete:</strong> ${out.breached_count} breached ticket(s) found, ${out.escalated_count} newly auto-escalated.`;
+        loadMonitor();
+      }
+    });
+
+    document.getElementById('slaForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await fetch('/api/v1/queues/sla-policy', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          urgent: Number(document.getElementById('slaUrgent').value),
+          high: Number(document.getElementById('slaHigh').value),
+          normal: Number(document.getElementById('slaNormal').value),
+          low: Number(document.getElementById('slaLow').value),
+          auto_escalate_breached: document.getElementById('slaAutoEsc').checked,
+        }),
+      });
+      const n = document.getElementById('sweepNotice');
+      n.style.display = 'block';
+      n.innerHTML = '<strong>SLA policy saved.</strong>';
+      loadMonitor();
+    });
+
+    loadMonitor();
+  </script>
+</body>
+</html>

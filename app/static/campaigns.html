@@ -1,654 +1,333 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Outbound Campaigns & Automated Dispatch | AI Call Centre</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Outbound Campaigns &amp; Automated Dispatch · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
   <script src="/auth.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --bg: #090d16;
-      --card-bg: #111827;
-      --card-header: #172033;
-      --border: #1f293d;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --success: #10b981;
-      --warning: #f59e0b;
-      --danger: #ef4444;
-      --purple: #8b5cf6;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
-
-    .container {
-      max-width: 1280px;
-      margin: 0 auto;
-      padding: 24px;
-      width: 100%;
-    }
-
-    .header-banner {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 24px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .header-title h1 {
-      font-size: 24px;
-      font-weight: 700;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .header-title p {
-      color: var(--text-muted);
-      font-size: 13px;
-      margin-top: 4px;
-    }
-
-    .tenant-badge {
-      background: rgba(37, 99, 235, 0.15);
-      border: 1px solid rgba(37, 99, 235, 0.4);
-      color: #93c5fd;
-      padding: 6px 14px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .grid-layout {
-      display: grid;
-      grid-template-columns: 480px 1fr;
-      gap: 24px;
-    }
-
-    @media (max-width: 992px) {
-      .grid-layout { grid-template-columns: 1fr; }
-    }
-
-    .card {
-      background: var(--card-bg);
+    .camp-card {
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .card-header {
-      background: var(--card-header);
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--border);
-      font-size: 14px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .card-body {
+      border-radius: var(--radius-card);
       padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .form-group label {
-      font-size: 12px;
-      font-weight: 600;
-      color: #cbd5e1;
-    }
-
-    .form-control {
-      background: #0b1120;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      color: #fff;
-      font-size: 13px;
-      outline: none;
-      transition: border-color 0.15s;
-    }
-
-    .form-control:focus {
-      border-color: var(--primary);
-    }
-
-    .row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    /* Contacts List in Form */
-    .contacts-table-wrap {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      overflow: hidden;
-      background: #090e1a;
-      max-height: 240px;
-      overflow-y: auto;
-    }
-
-    .contacts-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-    }
-
-    .contacts-table th {
-      background: #172033;
-      padding: 8px 10px;
-      text-align: left;
-      font-weight: 600;
-      color: #94a3b8;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .contacts-table td {
-      padding: 8px 10px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-    }
-
-    .contacts-table input[type="text"] {
-      width: 100%;
-      background: #111827;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 4px 8px;
-      color: #fff;
-      font-size: 11px;
-    }
-
-    .btn {
-      padding: 10px 16px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border: none;
-      transition: all 0.15s;
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, var(--primary), var(--primary-hover));
-      color: #fff;
-    }
-
-    .btn-primary:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
-    }
-
-    .btn-secondary {
-      background: #1e293b;
-      color: #cbd5e1;
-      border: 1px solid var(--border);
-    }
-
-    .btn-secondary:hover {
-      background: #334155;
-      color: #fff;
-    }
-
-    .btn-trigger {
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #fff;
-      padding: 6px 12px;
-      font-size: 12px;
-      border-radius: 6px;
-    }
-
-    .btn-trigger:hover {
-      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4);
-    }
-
-    /* Result Box */
-    .results-panel {
-      display: none;
-      background: #0f172a;
-      border: 1px solid #3b82f6;
-      border-radius: 12px;
-      padding: 20px;
-      margin-bottom: 24px;
-      animation: fadeIn 0.25s ease-out;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(-6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .results-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
       margin-bottom: 16px;
     }
-
-    .results-title {
-      font-size: 16px;
-      font-weight: 700;
-      color: #60a5fa;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 14px;
-    }
-
-    .kpi-stat-card {
-      background: #1e293b;
+    .camp-script-box {
+      background: var(--card-elevated);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px;
-      text-align: center;
-    }
-
-    .kpi-val {
-      font-size: 26px;
-      font-weight: 800;
-      font-family: 'JetBrains Mono', monospace;
-      margin-top: 4px;
-    }
-
-    .kpi-lbl {
-      font-size: 11px;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      font-weight: 600;
-    }
-
-    /* Campaigns List Table */
-    .campaigns-table {
-      width: 100%;
-      border-collapse: collapse;
+      padding: 12px 14px;
       font-size: 13px;
+      color: var(--foreground);
+      margin: 14px 0;
     }
-
-    .campaigns-table th {
-      background: #172033;
-      padding: 12px 14px;
-      text-align: left;
-      font-weight: 600;
-      color: #94a3b8;
-      border-bottom: 1px solid var(--border);
+    .camp-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
     }
-
-    .campaigns-table td {
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
+    .camp-stat-pill {
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
-
-    .badge {
-      display: inline-block;
-      padding: 3px 8px;
-      border-radius: 6px;
+    .camp-stat-pill strong { color: var(--foreground); font-size: 13px; }
+    .camp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .camp-chip {
       font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      color: var(--muted-foreground);
     }
-
-    .badge-voice { background: rgba(37, 99, 235, 0.2); color: #93c5fd; border: 1px solid rgba(37, 99, 235, 0.4); }
-    .badge-whatsapp { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
-    .badge-draft { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
-    .badge-running { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
-    .badge-completed { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
-    .badge-outside_hours { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .camp-chip.ok { border-color: rgba(52,211,153,0.4); color: var(--status-success); }
+    .camp-chip.skip { border-color: rgba(248,113,113,0.4); color: var(--status-danger); }
+    @media (max-width: 900px) { .camp-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   </style>
 </head>
 <body>
-
-  <div class="container">
-    <div class="header-banner">
-      <div class="header-title">
-        <h1>📢 Outbound Campaigns & Automated Dispatch</h1>
-        <p>TCPA Calling-Hours Enforcement • Consented Voice Softphone & WhatsApp • Automated DNC Suppression</p>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Campaigns</h1>
+        <p class="helix-page-sub">Outbound AI calls and WhatsApp templates, gated by consent, STOP opt-outs, calling hours and daily limits</p>
       </div>
-      <div class="tenant-badge" id="tenantBadge" style="display:none;">🏢 Loading Organisation...</div>
+      <button type="button" class="helix-btn-primary" id="newCampBtn">+ New campaign</button>
     </div>
 
-    <!-- Trigger Result Banner (Dynamic) -->
-    <div class="results-panel" id="resultsPanel">
-      <div class="results-header">
-        <span class="results-title">⚡ Dispatch Execution Results: <span id="resCampaignName">Campaign</span></span>
-        <span class="badge" id="resStatusBadge">STATUS</span>
+    <div id="campNotice" class="helix-card" style="display:none;margin-bottom:16px;"></div>
+    <div id="campaignsList"><div class="helix-empty">Loading campaigns…</div></div>
+  </main>
+
+  <div class="helix-modal-backdrop" id="newCampModal">
+    <div class="helix-modal" style="max-width:580px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 class="display-title" style="margin:0;font-size:26px;">New campaign</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeCampModal()">Close</button>
       </div>
-      <div class="kpi-grid">
-        <div class="kpi-stat-card">
-          <div class="kpi-lbl">Total Dialed</div>
-          <div class="kpi-val" id="resDialed" style="color:#60a5fa;">0</div>
-        </div>
-        <div class="kpi-stat-card">
-          <div class="kpi-lbl">Successful (Delivered)</div>
-          <div class="kpi-val" id="resSuccessful" style="color:#34d399;">0</div>
-        </div>
-        <div class="kpi-stat-card">
-          <div class="kpi-lbl">Opted-Out (DNC Blocked)</div>
-          <div class="kpi-val" id="resOptedOut" style="color:#fbbf24;">0</div>
-        </div>
-        <div class="kpi-stat-card">
-          <div class="kpi-lbl">Outside Calling Hours</div>
-          <div class="kpi-val" id="resOutsideHours" style="color:#f87171;">NO</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid-layout">
-      <!-- Create Campaign Card -->
-      <div class="card">
-        <div class="card-header">
-          <span>📝 Create New Campaign</span>
-          <button type="button" class="btn btn-secondary" onclick="prefillDemoContacts()" style="padding:4px 8px; font-size:11px;">
-            ⚡ Quick 2 Demo Contacts
-          </button>
-        </div>
-        <div class="card-body">
-          <form id="campaignForm" onsubmit="createCampaign(event)">
-            <div class="form-group">
-              <label for="cName">Campaign Name</label>
-              <input type="text" id="cName" class="form-control" required placeholder="e.g. Appointment Reminder Q4">
-            </div>
-
-            <div class="row-2">
-              <div class="form-group">
-                <label for="cChannel">Dispatch Channel</label>
-                <select id="cChannel" class="form-control">
-                  <option value="voice">AI Voice Call (Softphone)</option>
-                  <option value="whatsapp">WhatsApp Template</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="cLimit">Daily Limit</label>
-                <input type="number" id="cLimit" class="form-control" value="100" min="1">
-              </div>
-            </div>
-
-            <div class="row-2">
-              <div class="form-group">
-                <label for="cStart">Calling Hours Start</label>
-                <input type="text" id="cStart" class="form-control" value="00:00" placeholder="09:00">
-              </div>
-              <div class="form-group">
-                <label for="cEnd">Calling Hours End</label>
-                <input type="text" id="cEnd" class="form-control" value="23:59" placeholder="18:00">
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="cScript">Script / Message Template</label>
-              <textarea id="cScript" class="form-control" rows="2" placeholder="Hello {name}, your annual appointment is scheduled.">Hello {name}, your annual account security review is due. Please confirm your appointment.</textarea>
-            </div>
-
-            <div class="form-group">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                <label>Recipients / Contact List (Name, Phone, Opt-out)</label>
-                <button type="button" class="btn btn-secondary" onclick="addContactRow()" style="padding:2px 8px; font-size:10px;">+ Add Row</button>
-              </div>
-              <div class="contacts-table-wrap">
-                <table class="contacts-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Phone</th>
-                      <th>Opt-Out?</th>
-                    </tr>
-                  </thead>
-                  <tbody id="contactsTbody">
-                    <tr>
-                      <td><input type="text" class="c-name" value="Michael Scott" required></td>
-                      <td><input type="text" class="c-phone" value="+15551234567" required></td>
-                      <td style="text-align:center;"><input type="checkbox" class="c-optout"></td>
-                    </tr>
-                    <tr>
-                      <td><input type="text" class="c-name" value="Jim Halpert (DNC)" required></td>
-                      <td><input type="text" class="c-phone" value="+15550000000" required></td>
-                      <td style="text-align:center;"><input type="checkbox" class="c-optout" checked></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <button type="submit" id="createBtn" class="btn btn-primary" style="width:100%; margin-top:8px;">
-              🚀 Create Campaign
-            </button>
-          </form>
-        </div>
-      </div>
-
-      <!-- Campaign List Card -->
-      <div class="card">
-        <div class="card-header">
-          <span>📋 Active Campaigns</span>
-          <button type="button" class="btn btn-secondary" onclick="loadCampaigns()" style="padding:4px 8px; font-size:11px;">
-            🔄 Refresh
-          </button>
-        </div>
-        <div class="card-body" style="padding:0;">
-          <div style="overflow-x:auto;">
-            <table class="campaigns-table">
-              <thead>
-                <tr>
-                  <th>Campaign Name</th>
-                  <th>Channel</th>
-                  <th>Contacts</th>
-                  <th>Opted-Out</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="campaignsTbody">
-                <tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:24px;">Loading campaigns...</td></tr>
-              </tbody>
-            </table>
+      <form id="newCampForm">
+        <div class="helix-form-group"><label class="helix-form-label">Campaign name</label><input class="helix-input" id="cName" required placeholder="e.g. Cardiology Follow-up" style="width:100%;" /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="helix-form-group">
+            <label class="helix-form-label">Channel</label>
+            <select class="helix-select" id="cChannel" style="width:100%;">
+              <option value="whatsapp">WhatsApp</option>
+              <option value="voice">Voice AI</option>
+            </select>
+          </div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">WhatsApp template (optional)</label>
+            <select class="helix-select" id="cTemplate" style="width:100%;" onchange="applySelectedTemplate()">
+              <option value="">Custom script…</option>
+            </select>
           </div>
         </div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;">
+          <div class="helix-form-group"><label class="helix-form-label">Hours from</label><input class="helix-input" id="cStart" value="00:00" style="width:100%;" /></div>
+          <div class="helix-form-group"><label class="helix-form-label">Hours to</label><input class="helix-input" id="cEnd" value="23:59" style="width:100%;" /></div>
+          <div class="helix-form-group"><label class="helix-form-label">Max retries</label><input class="helix-input" type="number" id="cRetries" value="2" min="1" max="5" style="width:100%;" /></div>
+          <div class="helix-form-group"><label class="helix-form-label">Daily limit</label><input class="helix-input" type="number" id="cLimit" value="200" min="1" style="width:100%;" /></div>
+        </div>
+        <div class="helix-form-group">
+          <label class="helix-form-label">Script / message template</label>
+          <textarea class="helix-textarea" id="cScript" rows="3" required style="width:100%;" placeholder="Hello {{name}}, your appointment is confirmed."></textarea>
+        </div>
+        <div class="helix-form-group">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <label class="helix-form-label" style="margin:0;">Contacts (name, phone — one per line)</label>
+            <button type="button" class="helix-btn-ghost" style="padding:4px 10px;font-size:11px;" onclick="loadOrgCustomersIntoNew()">Prefill from directory</button>
+          </div>
+          <textarea class="helix-textarea" id="cContactsText" rows="3" style="width:100%;" placeholder="Meera Iyer, +91 98111 11001"></textarea>
+        </div>
+        <button type="submit" class="helix-btn-primary" style="width:100%;">Create campaign</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="helix-modal-backdrop" id="contactsModal">
+    <div class="helix-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 class="display-title" style="margin:0;font-size:24px;">Add contacts</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeContactsModal()">Close</button>
       </div>
+      <input type="hidden" id="addCampId" />
+      <p class="helix-page-sub" style="margin-bottom:12px;">Enter one contact per line as <code>Name, Phone</code>. Opted-out numbers are automatically skipped.</p>
+      <div class="helix-form-group">
+        <textarea class="helix-textarea" id="addContactsText" rows="4" style="width:100%;" placeholder="Meera Iyer, +91 98111 11001"></textarea>
+      </div>
+      <button type="button" class="helix-btn-primary" style="width:100%;" onclick="submitAddContacts()">Add contacts to campaign</button>
+    </div>
+  </div>
+
+  <div class="helix-modal-backdrop" id="reportModal">
+    <div class="helix-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 class="display-title" style="margin:0;font-size:24px;" id="reportTitle">Campaign report</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeReportModal()">Close</button>
+      </div>
+      <div id="reportBody"></div>
     </div>
   </div>
 
   <script>
-    let currentCampaigns = [];
-
-    window.addEventListener('DOMContentLoaded', () => {
-      const user = JSON.parse(sessionStorage.getItem('user') || '{}');
-      const badge = document.getElementById('tenantBadge');
-      badge.textContent = `🏢 ${user.organisation_name || (user.role === 'platform_owner' ? 'Global Platform' : 'Organisation')}`;
-      loadCampaigns();
-    });
-
-    function addContactRow(name = "", phone = "", optedOut = false) {
-      const tbody = document.getElementById('contactsTbody');
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td><input type="text" class="c-name" value="${name}" placeholder="Name" required></td>
-        <td><input type="text" class="c-phone" value="${phone}" placeholder="+1555..." required></td>
-        <td style="text-align:center;"><input type="checkbox" class="c-optout" ${optedOut ? 'checked' : ''}></td>
-      `;
-      tbody.appendChild(tr);
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
     }
+    let campaigns = [];
+    let templates = [];
 
-    function prefillDemoContacts() {
-      document.getElementById('cName').value = "Q4 Annual Client Review";
-      const tbody = document.getElementById('contactsTbody');
-      tbody.innerHTML = `
-        <tr>
-          <td><input type="text" class="c-name" value="Alice Consumer (Consented)" required></td>
-          <td><input type="text" class="c-phone" value="+15551239999" required></td>
-          <td style="text-align:center;"><input type="checkbox" class="c-optout"></td>
-        </tr>
-        <tr>
-          <td><input type="text" class="c-name" value="Bob DoNotCall (Opted-Out)" required></td>
-          <td><input type="text" class="c-phone" value="+15550000000" required></td>
-          <td style="text-align:center;"><input type="checkbox" class="c-optout" checked></td>
-        </tr>
-      `;
-    }
-
-    async function loadCampaigns() {
-      try {
-        const res = await fetch('/api/v1/campaigns/');
-        if (!res.ok) throw new Error("Failed to load campaigns");
-        currentCampaigns = await res.json();
-        renderCampaigns();
-      } catch (err) {
-        console.error("Load campaigns error:", err);
-        document.getElementById('campaignsTbody').innerHTML = `
-          <tr><td colspan="6" style="text-align:center; color:#f87171; padding:24px;">Failed to load campaigns: ${err.message}</td></tr>
-        `;
+    async function loadData() {
+      const [cRes, tRes] = await Promise.all([
+        fetch('/api/v1/campaigns/'),
+        fetch('/api/v1/templates/'),
+      ]);
+      if (tRes.ok) {
+        templates = await tRes.json();
+        const sel = document.getElementById('cTemplate');
+        sel.innerHTML = '<option value="">Custom script…</option>' + templates.filter(t => t.status === 'APPROVED').map(t => `<option value="${esc(t.name)}">${esc(t.name)} (${esc(t.category)})</option>`).join('');
       }
+      if (cRes.ok) {
+        campaigns = await cRes.json();
+        renderCampaigns();
+      }
+    }
+
+    function applySelectedTemplate() {
+      const name = document.getElementById('cTemplate').value;
+      const tpl = templates.find(t => t.name === name);
+      if (tpl) document.getElementById('cScript').value = tpl.body;
+    }
+
+    async function loadOrgCustomersIntoNew() {
+      const res = await fetch('/api/v1/customers/');
+      if (!res.ok) return;
+      const custs = await res.json();
+      document.getElementById('cContactsText').value = custs.slice(0, 10).map(c => `${c.full_name}, ${c.phone}`).join('\n');
+    }
+
+    function parseContactsLines(text) {
+      return String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
+        const parts = line.split(',');
+        return {
+          contact_name: (parts[0] || 'Contact').trim(),
+          phone_number: (parts.slice(1).join(',') || '+91 98000 00000').trim(),
+        };
+      });
     }
 
     function renderCampaigns() {
-      const tbody = document.getElementById('campaignsTbody');
-      if (!currentCampaigns || currentCampaigns.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#94a3b8; padding:24px;">No campaigns created yet. Create your first campaign on the left!</td></tr>`;
+      const el = document.getElementById('campaignsList');
+      if (!campaigns.length) {
+        el.innerHTML = '<div class="helix-card helix-empty">No campaigns created yet. Click "+ New campaign" to launch one.</div>';
         return;
       }
-
-      tbody.innerHTML = currentCampaigns.map(c => {
-        const isDone = c.status === 'completed';
+      el.innerHTML = campaigns.map(c => {
+        const contacts = c.contacts || [];
+        const delivered = contacts.filter(x => ['delivered', 'answered', 'dialed'].includes(x.status)).length;
+        const blocked = contacts.filter(x => ['failed', 'blocked'].includes(x.status)).length;
+        const optedOut = contacts.filter(x => x.status === 'skipped_opt_out' || x.has_opted_out).length;
+        const lastAttempt = contacts.map(x => x.last_attempt_at).filter(Boolean).sort().pop();
+        const statusCls = c.status === 'completed' ? 'success' : (c.status === 'outside_hours' ? 'warning' : 'info');
         return `
-        <tr>
-          <td>
-            <div style="font-weight:600; color:#f8fafc;">${c.name}</div>
-            <div style="font-size:11px; color:#64748b;">Hours: ${c.calling_hours_start} - ${c.calling_hours_end} (${c.timezone || 'Local'})</div>
-          </td>
-          <td><span class="badge badge-${c.channel}">${c.channel.toUpperCase()}</span></td>
-          <td><span style="font-weight:600;">${c.total_contacts}</span></td>
-          <td><span style="color:#f59e0b; font-weight:600;">${c.opted_out_contacts}</span></td>
-          <td><span class="badge badge-${c.status}">${c.status.replace('_', ' ').toUpperCase()}</span></td>
-          <td>
-            <button class="btn btn-trigger" ${isDone ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : ''} onclick="${isDone ? '' : `triggerDispatch('${c.id}', '${c.name}')`}">
-              ${isDone ? '✓ Completed' : '⚡ Trigger'}
-            </button>
-          </td>
-        </tr>
-      `}).join('');
+          <section class="camp-card">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+              <div>
+                <h2 style="margin:0 0 6px;font-size:16px;font-weight:600;">${esc(c.name)}</h2>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted-foreground);">
+                  <span class="helix-badge info">${esc((c.channel || '').toUpperCase())}</span>
+                  <span class="helix-badge ${statusCls}">${esc((c.status || 'draft').toUpperCase())}</span>
+                  <span>${c.total_contacts} contacts · retries ${c.max_retries} · limit ${c.daily_limit}/day · hours ${esc(c.calling_hours_start)}–${esc(c.calling_hours_end)}</span>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="helix-btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="openContactsModal('${esc(c.id)}')">&#8679; Contacts</button>
+                <button type="button" class="helix-btn-ghost" style="padding:6px 12px;font-size:12px;" onclick="openReportModal('${esc(c.id)}')">Report</button>
+                <button type="button" class="helix-btn-primary" style="padding:6px 14px;font-size:12px;" onclick="runCampaign('${esc(c.id)}', false)">Run</button>
+              </div>
+            </div>
+            <div class="camp-script-box">${esc(c.script_template)}</div>
+            <div class="camp-stat-grid">
+              <div class="camp-stat-pill"><span>Delivered</span><strong>${delivered}</strong></div>
+              <div class="camp-stat-pill"><span>Blocked</span><strong>${blocked}</strong></div>
+              <div class="camp-stat-pill"><span>Opted out</span><strong>${optedOut}</strong></div>
+              <div class="camp-stat-pill"><span>Last run</span><strong>${lastAttempt ? new Date(lastAttempt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : 'not run yet'}</strong></div>
+            </div>
+            <div class="camp-chips">
+              ${contacts.map(ct => {
+                const chipCls = ['delivered','answered'].includes(ct.status) ? 'ok' : (ct.status === 'skipped_opt_out' ? 'skip' : '');
+                return `<span class="camp-chip ${chipCls}">${esc(ct.contact_name)} · ${esc(ct.status)}</span>`;
+              }).join('')}
+            </div>
+          </section>
+        `;
+      }).join('');
     }
 
-    async function createCampaign(e) {
-      e.preventDefault();
-      const btn = document.getElementById('createBtn');
-      btn.disabled = true;
-      btn.textContent = "Creating...";
-
-      const rows = document.querySelectorAll('#contactsTbody tr');
-      const contacts = [];
-      rows.forEach(r => {
-        const name = r.querySelector('.c-name').value.trim();
-        const phone = r.querySelector('.c-phone').value.trim();
-        const optout = r.querySelector('.c-optout').checked;
-        if (name && phone) {
-          contacts.push({
-            contact_name: name,
-            phone_number: phone,
-            has_opted_out: optout,
-            consent_given: !optout
-          });
-        }
+    async function runCampaign(id, force) {
+      const res = await fetch(`/api/v1/campaigns/${id}/trigger`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force_dispatch: !!force }),
       });
+      const d = await res.json();
+      const notice = document.getElementById('campNotice');
+      notice.style.display = 'block';
+      if (!res.ok) {
+        notice.innerHTML = `<span style="color:var(--status-danger);">${esc(d.detail || 'Campaign run failed')}</span>`;
+        return;
+      }
+      const forceBtn = d.outside_hours_stopped
+        ? ` <button type="button" class="helix-btn-ghost" style="padding:4px 10px;font-size:12px;margin-left:8px;" onclick="runCampaign('${esc(id)}', true)">Force dispatch test</button>`
+        : '';
+      notice.innerHTML = `<strong>Run status: ${esc(d.status)}</strong> · Dialed ${d.dialed_count} · Succeeded ${d.successful_count} · Opted-out skipped ${d.opted_out_count}${d.outside_hours_stopped ? ' · Outside configured calling hours' : ''}${forceBtn}`;
+      loadData();
+    }
 
-      const payload = {
-        name: document.getElementById('cName').value.trim(),
-        channel: document.getElementById('cChannel').value,
-        calling_hours_start: document.getElementById('cStart').value.trim() || "00:00",
-        calling_hours_end: document.getElementById('cEnd').value.trim() || "23:59",
-        daily_limit: parseInt(document.getElementById('cLimit').value) || 100,
-        script_template: document.getElementById('cScript').value.trim(),
-        contacts: contacts
-      };
-
-      try {
-        const res = await fetch('/api/v1/campaigns/', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err.detail || "Failed to create campaign");
-        }
-
-        const created = await res.json();
-        await loadCampaigns();
-        btn.disabled = false;
-        btn.textContent = "🚀 Create Campaign";
-      } catch (err) {
-        alert("Error creating campaign: " + err.message);
-        btn.disabled = false;
-        btn.textContent = "🚀 Create Campaign";
+    function openContactsModal(id) {
+      document.getElementById('addCampId').value = id;
+      document.getElementById('addContactsText').value = '';
+      document.getElementById('contactsModal').classList.add('open');
+    }
+    function closeContactsModal() { document.getElementById('contactsModal').classList.remove('open'); }
+    async function submitAddContacts() {
+      const id = document.getElementById('addCampId').value;
+      const contacts = parseContactsLines(document.getElementById('addContactsText').value);
+      if (!contacts.length) return;
+      const res = await fetch(`/api/v1/campaigns/${id}/contacts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(contacts),
+      });
+      if (res.ok) {
+        closeContactsModal();
+        loadData();
       }
     }
 
-    async function triggerDispatch(id, name) {
-      try {
-        const res = await fetch(`/api/v1/campaigns/${id}/trigger`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ force_dispatch: false })
-        });
+    function openReportModal(id) {
+      const c = campaigns.find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('reportTitle').textContent = c.name;
+      const rows = (c.contacts || []).map(ct => `
+        <div class="helix-list-item">
+          <div><strong>${esc(ct.contact_name)}</strong><div style="font-size:12px;color:var(--muted-foreground);">${esc(ct.phone_number)}</div></div>
+          <span class="helix-badge ${ct.status === 'skipped_opt_out' ? 'danger' : (['delivered','answered'].includes(ct.status) ? 'success' : 'info')}">${esc(ct.status)}</span>
+        </div>
+      `).join('');
+      document.getElementById('reportBody').innerHTML = rows || '<div class="helix-empty">No contacts in this campaign.</div>';
+      document.getElementById('reportModal').classList.add('open');
+    }
+    function closeReportModal() { document.getElementById('reportModal').classList.remove('open'); }
 
-        if (!res.ok) {
-          const err = await res.json();
-          throw new Error(err.detail || "Dispatch failed");
-        }
-
-        const result = await res.json();
-        showResults(name, result);
-        await loadCampaigns();
-      } catch (err) {
-        alert("Trigger error: " + err.message);
+    function closeCampModal() { document.getElementById('newCampModal').classList.remove('open'); }
+    document.getElementById('newCampBtn').addEventListener('click', () => {
+      document.getElementById('newCampModal').classList.add('open');
+    });
+    document.getElementById('newCampForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/v1/campaigns/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('cName').value.trim(),
+          channel: document.getElementById('cChannel').value,
+          whatsapp_template_name: document.getElementById('cTemplate').value || 'appointment_reminder',
+          script_template: document.getElementById('cScript').value.trim(),
+          calling_hours_start: document.getElementById('cStart').value.trim() || '00:00',
+          calling_hours_end: document.getElementById('cEnd').value.trim() || '23:59',
+          max_retries: Number(document.getElementById('cRetries').value) || 2,
+          daily_limit: Number(document.getElementById('cLimit').value) || 200,
+          contacts: parseContactsLines(document.getElementById('cContactsText').value),
+        }),
+      });
+      if (res.ok) {
+        closeCampModal();
+        e.target.reset();
+        loadData();
       }
-    }
+    });
 
-    function showResults(name, data) {
-      const panel = document.getElementById('resultsPanel');
-      panel.style.display = 'block';
-
-      document.getElementById('resCampaignName').textContent = name;
-      const statusBadge = document.getElementById('resStatusBadge');
-      statusBadge.textContent = data.status.toUpperCase();
-      statusBadge.className = `badge badge-${data.status}`;
-
-      document.getElementById('resDialed').textContent = data.dialed_count;
-      document.getElementById('resSuccessful').textContent = data.successful_count;
-      document.getElementById('resOptedOut').textContent = data.opted_out_count;
-      document.getElementById('resOutsideHours').textContent = data.outside_hours_stopped ? "YES (HALTED)" : "NO (ALLOWED)";
-      document.getElementById('resOutsideHours').style.color = data.outside_hours_stopped ? "#f87171" : "#34d399";
-
-      panel.scrollIntoView({ behavior: 'smooth' });
-    }
+    loadData();
   </script>
 </body>
 </html>
-

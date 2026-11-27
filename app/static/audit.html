@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Audit log · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Audit log</h1>
+        <p class="helix-page-sub">Append-only record of important actions in this organisation</p>
+      </div>
+      <span id="auditCount" style="font-size:13px;color:var(--muted-foreground);">Loading…</span>
+    </div>
+
+    <div class="helix-table-wrap">
+      <table class="helix-table">
+        <thead>
+          <tr>
+            <th>When</th>
+            <th>Action</th>
+            <th>Actor</th>
+            <th>Entity</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody id="auditRows">
+          <tr><td colspan="5" class="helix-empty">Loading audit events…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    async function loadAudit() {
+      const res = await fetch('/api/v1/audit/?limit=150');
+      if (!res.ok) return;
+      const d = await res.json();
+      document.getElementById('auditCount').textContent = `${d.total} entries`;
+      const tbody = document.getElementById('auditRows');
+      if (!d.entries.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="helix-empty">No audit events recorded yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = d.entries.map(e => {
+        const whenStr = e.when ? new Date(e.when).toLocaleString([], { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '—';
+        const roleCls = e.actor_role === 'org_admin' ? 'info' : (e.actor_role === 'supervisor' ? 'warning' : 'success');
+        const roleTxt = e.actor_role === 'org_admin' ? 'ORG ADMIN' : String(e.actor_role || 'system').toUpperCase();
+        return `
+          <tr>
+            <td style="white-space:nowrap;color:var(--muted-foreground);">${esc(whenStr)}</td>
+            <td><code style="font-size:12px;">${esc(e.action)}</code></td>
+            <td>
+              <div style="font-weight:500;">${esc(e.actor_name)}</div>
+              <span class="helix-badge ${roleCls}" style="margin-top:4px;">${esc(roleTxt)}</span>
+            </td>
+            <td>${esc(e.entity)}</td>
+            <td style="color:var(--muted-foreground);">${esc(e.detail)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+    loadAudit();
+  </script>
+</body>
+</html>
+

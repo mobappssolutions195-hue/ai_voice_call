@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import get_password_hash
 from app.core.dependencies import get_current_user, get_current_tenant, RequireRole
-from app.models.user import User, UserRole
+from app.models.ticket import Ticket, TicketStatus
+from app.models.user import AgentPresenceStatus, User, UserRole
 from app.models.organisation import Organisation
 from app.schemas.user import UserResponse, UserCreate, UserUpdate, ResetPasswordRequest
 from app.services.auth_service import AuthService
@@ -32,7 +33,27 @@ def list_users(
         users = query.order_by(User.created_at.desc()).all()
     else:
         users = AuthService.list_users(db, organisation_id=current_tenant.id)
-    return [UserResponse.model_validate(u) for u in users]
+
+    user_ids = [u.id for u in users]
+    ticket_counts = {}
+    if user_ids:
+        open_tickets = (
+            db.query(Ticket.assigned_to_id)
+            .filter(
+                Ticket.assigned_to_id.in_(user_ids),
+                Ticket.status.notin_([TicketStatus.RESOLVED.value, TicketStatus.CLOSED.value]),
+            )
+            .all()
+        )
+        for (uid,) in open_tickets:
+            ticket_counts[uid] = ticket_counts.get(uid, 0) + 1
+
+    out = []
+    for u in users:
+        item = UserResponse.model_validate(u)
+        item.open_tickets = ticket_counts.get(u.id, 0)
+        out.append(item)
+    return out
 
 
 @router.post("/", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -89,6 +110,12 @@ def create_staff_user(
             )
 
     user = AuthService.create_user(db, user_in, organisation_id=target_org_id)
+    if user_in.presence_status:
+        valid_statuses = {s.value for s in AgentPresenceStatus}
+        if user_in.presence_status in valid_statuses:
+            user.presence_status = user_in.presence_status
+            db.commit()
+            db.refresh(user)
 
     # Log in OrganisationAuditLog
     if target_org_id:
@@ -157,6 +184,15 @@ def update_staff_user(
 
     if user_in.permissions is not None:
         user.permissions = user_in.permissions
+
+    if user_in.presence_status is not None:
+        valid_statuses = {s.value for s in AgentPresenceStatus}
+        if user_in.presence_status not in valid_statuses:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid presence_status. Must be one of: {', '.join(sorted(valid_statuses))}"
+            )
+        user.presence_status = user_in.presence_status
 
     db.commit()
     db.refresh(user)

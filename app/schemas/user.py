@@ -16,6 +16,7 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     password: str = Field(..., min_length=6)
     organisation_id: Optional[str] = None
+    presence_status: Optional[str] = "available"
 
 
 class InviteUserRequest(BaseModel):
@@ -35,6 +36,7 @@ class UserUpdate(BaseModel):
     department_id: Optional[str] = None
     is_active: Optional[bool] = None
     password: Optional[str] = None
+    presence_status: Optional[str] = None
     work_channels: Optional[List[str]] = None
     permissions: Optional[Dict[str, Any]] = None
 
@@ -43,6 +45,8 @@ class UserResponse(UserBase):
     id: str
     is_active: bool
     must_change_password: bool = False
+    presence_status: Optional[str] = "available"
+    open_tickets: int = 0
     organisation_id: Optional[str]
     organisation_name: Optional[str] = None
     created_by: Optional[str] = "Platform Owner"

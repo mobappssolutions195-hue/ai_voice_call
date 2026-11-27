@@ -1,16 +1,22 @@
+import uuid
 from typing import List, Optional
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_tenant, RequireRole
+from app.core.exceptions import ResourceNotFoundException
+from app.core.tenant import scoped_query, set_current_tenant_id
+from app.models.campaign import Campaign, CampaignContact, ContactStatus, TenantOptOut
 from app.models.user import UserRole
 from app.schemas.campaign import (
     CampaignCreate,
     CampaignResponse,
     CampaignTriggerRequest,
     CampaignTriggerResponse,
+    ContactInput,
     OptOutRequest,
 )
+from app.services.audit_service import OrganisationAuditService
 from app.services.campaign_service import CampaignService
 
 router = APIRouter()
@@ -20,7 +26,7 @@ router = APIRouter()
 def create_campaign(
     campaign_in: CampaignCreate,
     current_tenant = Depends(get_current_tenant),
-    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value, UserRole.SUPERVISOR.value])),
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
     db: Session = Depends(get_db)
 ):
     """
@@ -34,6 +40,7 @@ def create_campaign(
 @router.get("/", response_model=List[CampaignResponse])
 def list_campaigns(
     current_tenant = Depends(get_current_tenant),
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
     db: Session = Depends(get_db)
 ):
     """List all campaigns for the authenticated tenant."""
@@ -46,7 +53,7 @@ def trigger_campaign(
     campaign_id: str,
     trigger_req: Optional[CampaignTriggerRequest] = None,
     current_tenant = Depends(get_current_tenant),
-    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value, UserRole.SUPERVISOR.value])),
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
     db: Session = Depends(get_db)
 ):
     """
@@ -57,6 +64,58 @@ def trigger_campaign(
     - Handles retry rules on failed contacts.
     """
     return CampaignService.trigger_campaign(db, current_tenant.id, campaign_id, trigger_req)
+
+
+@router.post("/{campaign_id}/contacts", response_model=CampaignResponse)
+def add_campaign_contacts(
+    campaign_id: str,
+    contacts: List[ContactInput],
+    current_tenant = Depends(get_current_tenant),
+    current_user = Depends(RequireRole([UserRole.PLATFORM_OWNER.value, UserRole.ORG_ADMIN.value])),
+    db: Session = Depends(get_db),
+):
+    """Append contacts to an existing campaign while checking tenant opt-outs."""
+    set_current_tenant_id(current_tenant.id)
+    camp = scoped_query(db, Campaign).filter(Campaign.id == campaign_id).first()
+    if not camp:
+        raise ResourceNotFoundException("Campaign")
+
+    opt_outs = {
+        r.phone_number
+        for r in scoped_query(db, TenantOptOut).filter(TenantOptOut.opted_in == False).all()
+    }
+    existing_phones = {c.phone_number for c in (camp.contacts or [])}
+    added = 0
+    for c in contacts:
+        if c.phone_number in existing_phones:
+            continue
+        is_opted_out = c.has_opted_out or (c.phone_number in opt_outs) or (not c.consent_given)
+        db.add(CampaignContact(
+            id=str(uuid.uuid4()),
+            organisation_id=current_tenant.id,
+            campaign_id=camp.id,
+            phone_number=c.phone_number,
+            contact_name=c.contact_name,
+            email=c.email,
+            has_opted_out=is_opted_out,
+            consent_given=c.consent_given and not is_opted_out,
+            status=ContactStatus.SKIPPED_OPT_OUT.value if is_opted_out else ContactStatus.PENDING.value,
+            outcome_notes="Pre-screened opt-out" if is_opted_out else None,
+        ))
+        if is_opted_out:
+            camp.opted_out_contacts += 1
+        added += 1
+    camp.total_contacts += added
+    db.commit()
+    db.refresh(camp)
+    OrganisationAuditService.log_action(
+        db=db,
+        organisation_id=current_tenant.id,
+        action="campaign.contacts_added",
+        actor_user_id=current_user.id,
+        new_value={"entity": "Campaign", "name": camp.name, "added": added},
+    )
+    return CampaignResponse.model_validate(camp)
 
 
 @router.post("/opt-out")

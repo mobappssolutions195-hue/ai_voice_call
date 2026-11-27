@@ -41,24 +41,31 @@ def test_navigation_org_admin_with_all_services(db: Session):
     titles = [i["title"] for i in data["items"]]
     paths = [i["path"] for i in data["items"]]
 
-    # org_admin: Dashboard, Team & Staff, Knowledge Base, Tickets, Voice Calls*, Chat & WhatsApp*, Campaigns*, Reports, Settings
+    # org_admin: 16 Base44 items across OVERVIEW, SUPPORT, CHANNELS, CONFIGURE
     expected_titles = [
         "Dashboard",
-        "Team & Staff",
-        "Knowledge Base",
-        "Tickets",
-        "Voice Calls",
-        "Chat & WhatsApp",
-        "Campaigns",
         "Reports",
-        "Settings"
+        "Queue monitor",
+        "Tickets",
+        "Customers",
+        "Call history",
+        "Web chatbot",
+        "Web widget",
+        "WhatsApp",
+        "Templates & consent",
+        "Campaigns",
+        "Knowledge base",
+        "Call routing",
+        "AI behaviour",
+        "Team",
+        "Audit log",
     ]
     assert titles == expected_titles
-    assert "/agent-workspace#settings" in paths
-    assert "/agent-workspace#kb" in paths
-    assert "/agent-workspace#tickets" in paths
-    assert "/agent-workspace#voice-calls" in paths
-    assert "/agent-workspace#chat" in paths
+    assert len(data["groups"]) == 4
+    assert sum(len(g["items"]) for g in data["groups"]) == 16
+    assert "/dashboard" in paths
+    assert "/knowledge" in paths
+    assert "/tickets" in paths
 
 
 def test_navigation_supervisor_service_hiding(db: Session):
@@ -89,13 +96,8 @@ def test_navigation_supervisor_service_hiding(db: Session):
     data = resp.json()
     titles = [i["title"] for i in data["items"]]
 
-    # supervisor: Dashboard, Live Calls*, Chat & WhatsApp*, Tickets, Team Status, Reports (*hide if company lacks service)
-    assert "Live Calls" not in titles  # Halted because voice is not in channels
-    assert "Chat & WhatsApp" in titles
-    assert "Dashboard" in titles
-    assert "Tickets" in titles
-    assert "Team Status" in titles
-    assert "Reports" in titles
+    assert titles == ["Queue monitor", "Dashboard", "Tickets", "Customers", "Call history", "Reports"]
+    assert len(data["groups"]) == 2
 
 
 def test_navigation_agent_items(db: Session):
@@ -125,14 +127,8 @@ def test_navigation_agent_items(db: Session):
     data = resp.json()
     titles = [i["title"] for i in data["items"]]
 
-    # agent: My Workspace, My Tickets, Knowledge Base (read-only), My Performance
-    expected_titles = [
-        "My Workspace",
-        "My Tickets",
-        "Knowledge Base (read-only)",
-        "My Performance"
-    ]
-    assert titles == expected_titles
+    assert titles == ["Softphone", "WhatsApp inbox", "Tickets", "Customers"]
+    assert len(data["groups"]) == 2
 
 
 def test_workspace_custom_views_endpoints(db: Session):

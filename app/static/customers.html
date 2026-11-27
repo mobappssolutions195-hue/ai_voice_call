@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customers · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+  <style>
+    .cust-avatar {
+      width: 32px; height: 32px; border-radius: 999px;
+      background: var(--primary-soft); color: var(--primary);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700; flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">Customers</h1>
+        <p class="helix-page-sub">Consent, language and notes travel with every conversation</p>
+      </div>
+      <button type="button" class="helix-btn-primary" id="newCustBtn">+ New customer</button>
+    </div>
+
+    <div class="helix-filter-bar">
+      <input type="text" class="helix-input" id="custSearch" placeholder="Search by name, phone or email…" style="flex:1;min-width:260px;" />
+    </div>
+
+    <div class="helix-table-wrap">
+      <table class="helix-table">
+        <thead>
+          <tr>
+            <th>Customer</th>
+            <th>Phone</th>
+            <th>Language</th>
+            <th>Consent</th>
+            <th>Tickets</th>
+            <th>Notes</th>
+            <th id="actionsTh" style="display:none;"></th>
+          </tr>
+        </thead>
+        <tbody id="custRows">
+          <tr><td colspan="7" class="helix-empty">Loading customers…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <div class="helix-modal-backdrop" id="custModal">
+    <div class="helix-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h2 class="display-title" style="margin:0;font-size:26px;" id="custModalTitle">New customer</h2>
+        <button type="button" class="helix-btn-ghost" onclick="closeCustModal()">Close</button>
+      </div>
+      <form id="custForm">
+        <input type="hidden" id="cEditId" />
+        <div class="helix-form-group"><label class="helix-form-label">Full name</label><input class="helix-input" id="cName" required style="width:100%;" /></div>
+        <div class="helix-form-group"><label class="helix-form-label">Phone</label><input class="helix-input" id="cPhone" required style="width:100%;" /></div>
+        <div class="helix-form-group"><label class="helix-form-label">Email</label><input class="helix-input" type="email" id="cEmail" style="width:100%;" /></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="helix-form-group"><label class="helix-form-label">Language</label><input class="helix-input" id="cLang" value="English" style="width:100%;" /></div>
+          <div class="helix-form-group">
+            <label class="helix-form-label">Consent</label>
+            <select class="helix-select" id="cConsent" style="width:100%;">
+              <option value="AVAILABLE">AVAILABLE</option>
+              <option value="BLOCKED">BLOCKED</option>
+            </select>
+          </div>
+        </div>
+        <div class="helix-form-group"><label class="helix-form-label">Notes</label><textarea class="helix-textarea" id="cNotes" rows="2" style="width:100%;"></textarea></div>
+        <button type="submit" class="helix-btn-primary" style="width:100%;" id="custSubmitBtn">Create customer</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function initials(name) {
+      return String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
+    }
+    const currentUser = (() => { try { return JSON.parse(sessionStorage.getItem('user') || '{}'); } catch (_) { return {}; } })();
+    const isOrgAdmin = currentUser.role === 'org_admin';
+    if (isOrgAdmin) document.getElementById('actionsTh').style.display = '';
+
+    let cachedRows = [];
+    async function loadCustomers() {
+      const q = document.getElementById('custSearch').value.trim();
+      const res = await fetch('/api/v1/customers/' + (q ? '?q=' + encodeURIComponent(q) : ''));
+      if (!res.ok) return;
+      const rows = await res.json();
+      cachedRows = rows;
+      const tbody = document.getElementById('custRows');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="${isOrgAdmin ? 7 : 6}" class="helix-empty">No customers found.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(c => {
+        const isBlocked = c.consent_status === 'BLOCKED';
+        const nextStatus = isBlocked ? 'AVAILABLE' : 'BLOCKED';
+        return `
+          <tr>
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="cust-avatar">${esc(initials(c.full_name))}</span>
+                <div>
+                  <div style="font-weight:600;">${esc(c.full_name)}</div>
+                  <div style="font-size:12px;color:var(--muted-foreground);">${esc(c.email || '—')}</div>
+                </div>
+              </div>
+            </td>
+            <td>${esc(c.phone)}</td>
+            <td>${esc(c.language)}</td>
+            <td>
+              <button type="button" class="helix-badge ${isBlocked ? 'danger' : 'success'}" style="cursor:pointer;" onclick="toggleConsent('${esc(c.id)}', '${nextStatus}')">
+                ${esc(c.consent_status)}
+              </button>
+            </td>
+            <td>${c.ticket_count || 0}${c.escalated_count ? ` <span class="helix-badge danger">${c.escalated_count} esc</span>` : ''}</td>
+            <td style="color:var(--muted-foreground);">${esc(c.notes || '—')}</td>
+            ${isOrgAdmin ? `<td><button type="button" class="helix-btn-ghost" style="padding:5px 10px;font-size:12px;" onclick="openEditCust('${esc(c.id)}')">Edit</button></td>` : ''}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function toggleConsent(id, nextStatus) {
+      await fetch(`/api/v1/customers/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ consent_status: nextStatus }),
+      });
+      loadCustomers();
+    }
+
+    function closeCustModal() { document.getElementById('custModal').classList.remove('open'); }
+    function openEditCust(id) {
+      const c = cachedRows.find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('cEditId').value = c.id;
+      document.getElementById('custModalTitle').textContent = 'Edit customer';
+      document.getElementById('custSubmitBtn').textContent = 'Save customer';
+      document.getElementById('cName').value = c.full_name || '';
+      document.getElementById('cPhone').value = c.phone || '';
+      document.getElementById('cEmail').value = c.email || '';
+      document.getElementById('cLang').value = c.language || 'English';
+      document.getElementById('cConsent').value = c.consent_status || 'AVAILABLE';
+      document.getElementById('cNotes').value = c.notes || '';
+      document.getElementById('custModal').classList.add('open');
+    }
+
+    document.getElementById('newCustBtn').addEventListener('click', () => {
+      document.getElementById('cEditId').value = '';
+      document.getElementById('custModalTitle').textContent = 'New customer';
+      document.getElementById('custSubmitBtn').textContent = 'Create customer';
+      document.getElementById('custForm').reset();
+      document.getElementById('cLang').value = 'English';
+      document.getElementById('custModal').classList.add('open');
+    });
+
+    document.getElementById('custForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('cEditId').value;
+      const body = {
+        full_name: document.getElementById('cName').value,
+        phone: document.getElementById('cPhone').value,
+        email: document.getElementById('cEmail').value || null,
+        language: document.getElementById('cLang').value || 'English',
+        consent_status: document.getElementById('cConsent').value,
+        notes: document.getElementById('cNotes').value || null,
+      };
+      const res = await fetch(editId ? `/api/v1/customers/${editId}` : '/api/v1/customers/', {
+        method: editId ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        closeCustModal();
+        e.target.reset();
+        loadCustomers();
+      }
+    });
+
+    document.getElementById('custSearch').addEventListener('input', loadCustomers);
+    loadCustomers();
+  </script>
+</body>
+</html>

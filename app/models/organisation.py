@@ -1,7 +1,7 @@
 import uuid
 from enum import Enum
 from typing import Optional, Dict, Any, List
-from sqlalchemy import String, Boolean, Integer, JSON
+from sqlalchemy import String, Boolean, Integer, JSON, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin
 
@@ -71,6 +71,18 @@ class Organisation(Base, TimestampMixin):
 
     # Setup Checklist
     setup_checklist: Mapped[Dict[str, Any]] = mapped_column(JSON, default=dict)
+
+    # Demo Switcher, SLA Policy, AI Behaviour & Voicemail
+    show_in_demo_switcher: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
+    sla_policy: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True, default=lambda: {
+        "urgent": 30,
+        "high": 120,
+        "normal": 480,
+        "low": 1440,
+        "auto_escalate_breached": True
+    })
+    ai_behaviour: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    voicemail_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Relationships
     departments = relationship("Department", back_populates="organisation", cascade="all, delete-orphan")

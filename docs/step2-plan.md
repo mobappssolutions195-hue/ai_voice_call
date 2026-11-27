@@ -96,7 +96,7 @@ Currently `app/static/agent_workspace.html` (3,229 lines) bundles dashboard, que
 | `/` | `app/static/landing.html` | **Create** | Dark Helix hero (`"Every call answered. Every tenant kept apart."`) + `"Enter the demo workspace"` -> `/app` (when `DEMO_MODE=true`) or `/login`. |
 | `/app` | `app/static/demo_switcher.html` | **Create** | `"Who are you signing in as?"` 2-org persona cards; 1-click `POST /api/v1/auth/demo-login`. |
 | `/dashboard` | `app/static/dashboard.html` | **Create** | 8 KPI cards, `Recent conversations`, `Latest tickets`, quick links (extracted & aligned from `agent_workspace.html`). |
-| `/reports` | `app/static/reports_dashboard.html` | **Modify** | Align KPIs (`Containment`, `Resolution`, `Avg. handle`, `Conversations`), 7-day chart, and 4 breakdown cards (`By channel`, `Call outcomes`, `Ticket status`, `Ticket category`); keep CSV export & printable link. |
+| `/reports` | `app/static/reports_dashboard.html` | **Modify** | Align KPIs (`Containment`, `Resolution`, `Avg. handle`, `Conversations`), 7-day chart, and 4 breakdown cards (`By channel`, `Call outcomes`, `Ticket status`, `Ticket category`); add date filters, abandoned/unanswered calls, outbound calls, campaign outcomes, recurring issues, and KB gaps; keep CSV export & printable link. |
 | `/queues` | `app/static/queues.html` | **Create** | `Supervisor monitor`: `Run SLA sweep`, live calls, waiting conversations (`Take over`), escalated/breached reassign & route dropdowns, agent availability, `SLA targets` policy form. |
 | `/softphone` | `app/static/softphone.html` | **Create** | Agent landing page: `Taking calls`/`Off duty` toggle, `Waiting for a human` (`agents available`, `lines`), `Calls in progress`, plus embedded demo dialler link (`/demo/call`). |
 | `/tickets` & `/tickets/:id` | `app/static/tickets.html` & `ticket_detail.html` | **Create** | 8 status tabs (`All`, `New`, `Open`, `Assigned`, `Pending customer`, `Escalated`, `Resolved`, `Closed`), search, Priority/Category/`Breached only` filters; detail view with SLA banner, channel history, audit trail, notes, assignment form. |
@@ -172,7 +172,7 @@ Currently `app/static/agent_workspace.html` (3,229 lines) bundles dashboard, que
 - **WhatsApp Inbox (`/api/v1/whatsapp`):** `GET /threads`, `POST /threads/{id}/reply` (enforces 24h window: freeform allowed <24h, template required ≥24h), `POST /threads/{id}/handback-ai`, `POST /simulate-inbound` (Cloud API webhook simulator).
 - **Templates & Consent (`/api/v1/templates`, `/api/v1/consents`):** `GET/POST /templates`, `GET /consents`, `POST /consents/toggle`.
 - **Routing & IVR (`/api/v1/routing`):** `GET/POST/PATCH /queues`, `GET/POST/DELETE /ivr`, `PUT /voicemail`, `GET/POST/DELETE /holidays`.
-- **SLA Policy & Sweep (`/api/v1/queues/sla-policy`, `/api/v1/queues/sla-sweep`):** Read/update `sla_policy`, run breach sweep & auto-escalate, `POST /conversations/{id}/take-over`.
+- **SLA Policy, Follow-Up & Sweep (`/api/v1/queues/sla-policy`, `/api/v1/queues/sla-sweep`):** Read/update `sla_policy`, run breach sweep & auto-escalate, `POST /conversations/{id}/take-over`. Failed live transfers must auto-create a follow-up ticket (`follow_up_ticket_created=True`) and tickets support configurable `follow_up_deadline` / `sla_due_date` tracking (`SCOPE_OF_WORK.pdf` §2.5 & §2.6).
 - **AI Behaviour (`/api/v1/ai/behaviour`, `/api/v1/ai/self-test`):** Read/update `ai_behaviour`, run grounded KB self-test.
 - **Org Audit Log (`/api/v1/audit`):** Read tenant-scoped `OrganisationAuditLog` / `AuditLog` (`org_admin` only).
 - **Widget Settings (`/api/v1/chat/widget/settings`):** Read/update org widget settings + list website conversations (`GET /api/v1/chat/widget/threads`).
@@ -196,9 +196,15 @@ Currently `app/static/agent_workspace.html` (3,229 lines) bundles dashboard, que
 
 ---
 
-## 7. Real Telephony & WhatsApp Roadmap (Later Step)
+## 7. Production Deployment & Real Telephony / WhatsApp Roadmap (Post-Step 9 Phase)
 
-Voice and WhatsApp stay on `MockTelephonyAdapter` and `MockWhatsAppAdapter` during Steps 3–9. For production cutover in a later step:
+- **Production Mode:** Production runs with `DEMO_MODE=false` (disabling `/app` and `POST /api/v1/auth/demo-login`) and serves a single configured organisation (or multi-tenant via `/c/{slug}/login` & `/platform/login`) without code changes (`SCOPE_OF_WORK.pdf` §9).
+- **Security Controls (`SCOPE_OF_WORK.pdf` §4):**
+  - **Real 2FA for privileged users:** Implement TOTP-based 2FA enforcement for `platform_owner`, `org_admin`, and `supervisor` roles.
+  - **Retention enforcement:** Scheduled/automated purge or archival of call recordings and transcripts past `ai_behaviour.recording_retention_days`.
+  - **Secrets & Encryption:** Store API keys/tokens in environment/secret manager (never committed to git); enforce TLS in transit and KMS/disk encryption at rest in production.
+- **Real Telephony & WhatsApp Integration (Separate Phase After Step 9):**
+  Voice and WhatsApp stay on `MockTelephonyAdapter` and `MockWhatsAppAdapter` during Steps 3–9. For production cutover after Step 9:
 - **Telephony / SIP / AI Voice Providers:**
   - *Options:* **Twilio Programmable Voice + Media Streams** (already stubbed in `app/adapters/telephony/twilio.py`), **Exotel** (popular for Indian `+91` numbers), or **Plivo / Telnyx**.
   - *Access needed from user:* Account SID / Auth Token (or API key), purchased DID/toll-free phone number(s), webhook public HTTPS URL, and LLM/STT/TTS keys (e.g., OpenAI Realtime / Deepgram + ElevenLabs) if replacing `MockLLMAdapter`.
@@ -235,8 +241,8 @@ Voice and WhatsApp stay on `MockTelephonyAdapter` and `MockWhatsAppAdapter` duri
 | **Step 5** | **Shared Design System (`helix-theme.css` + `helix-shell.js`)** | Step 4 | Base44 dark tokens (default) + approved light theme (`:root[data-theme="light"]`), `localStorage` toggle, responsive sidebar/drawer, `Switch workspace` footer. |
 | **Step 6** | **Core Agent & Supervisor Pages** | Steps 3, 5 | Backend APIs + dedicated HTML pages for `/dashboard`, `/queues` (SLA sweep & policy), `/softphone`, `/tickets`, `/tickets/:id`, `/customers`, `/calls`. |
 | **Step 7** | **Channels, Knowledge & Config Pages** | Steps 3, 5 | Backend APIs + dedicated HTML pages for `/chat`, `/widget` (working preview + threads), `/whatsapp` (24h window + webhook simulator), `/templates` (templates + per-number consent), `/campaigns`, `/knowledge`, `/routing`, `/ai-behaviour`, `/team`, `/audit`. |
-| **Step 8** | **Reports, Theme & Responsive Polish** | Steps 5, 6, 7 | Align `/reports` charts/breakdowns; verify dark/light contrast across charts/tables/modals/badges/widget; verify printable report light mode; fix tablet/mobile overflow. |
-| **Step 9** | **Full End-to-End Verification & Acceptance** | Steps 3–8 | Full `pytest` suite (including tenant isolation & RBAC matrix) + Playwright walkthrough of all 8 personas + `platform_owner` regression check. |
+| **Step 8** | **Reports, Theme & Responsive Polish** | Steps 5, 6, 7 | Align `/reports` charts/breakdowns + add date filters, abandoned/unanswered calls, outbound calls, campaign outcomes, recurring issues, KB gaps (keep CSV + printable); verify dark/light contrast; fix tablet/mobile overflow. |
+| **Step 9** | **Full End-to-End Verification & SOW §6 Acceptance** | Steps 3–8 | Full `pytest` suite (tenant isolation, RBAC matrix, **SOW §6 acceptance tests**: unknown-question escalation, failed-transfer auto-ticket, report-vs-raw-data reconciliation, 10 concurrent calls test, backup + restore test) + Playwright walkthrough + `platform_owner` regression check. |
 
 ### Risks & Mitigations
 - **Risk 1: Splitting `agent_workspace.html` breaks existing WebSocket/softphone flows.** *Mitigation:* Keep `/api/v1/workspace/ws` and `simulated_call.html` intact; extract shared JS helpers cleanly and test `/softphone` + `/queues` in Step 6.

@@ -134,6 +134,7 @@ def accept_queue_call(
 @router.get("/calls", response_model=List[CallSessionResponse])
 def list_calls(
     status: Optional[str] = Query(None, description="Optional status filter"),
+    outcome: Optional[str] = Query(None, description="Optional outcome filter"),
     limit: int = Query(50, description="Max calls to return"),
     current_tenant = Depends(get_current_tenant),
     db: Session = Depends(get_db)
@@ -144,6 +145,15 @@ def list_calls(
     query = db.query(CallSession).filter(CallSession.organisation_id == current_tenant.id)
     if status:
         query = query.filter(CallSession.status == status)
+    if outcome:
+        query = query.filter(CallSession.outcome == outcome)
     calls = query.order_by(CallSession.created_at.desc()).limit(limit).all()
-    return [CallSessionResponse.model_validate(c) for c in calls]
+    out = []
+    for c in calls:
+        item = CallSessionResponse.model_validate(c)
+        if getattr(c, "transferred_to_agent", None):
+            item.agent_name = c.transferred_to_agent.full_name
+        item.recording_consent = bool(c.recording_url or True)
+        out.append(item)
+    return out
 

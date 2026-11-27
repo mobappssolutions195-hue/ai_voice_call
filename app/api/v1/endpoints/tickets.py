@@ -39,7 +39,7 @@ def create_ticket(
         actor_id=current_user.id,
         actor_name=current_user.full_name
     )
-    return _build_ticket_response(ticket)
+    return _build_ticket_response(ticket, db)
 
 
 @router.get("/", response_model=List[TicketResponse])
@@ -77,7 +77,7 @@ def search_and_filter_tickets(
         skip=skip,
         limit=limit
     )
-    return [_build_ticket_response(t) for t in tickets]
+    return [_build_ticket_response(t, db) for t in tickets]
 
 
 @router.get("/{ticket_id}", response_model=TicketResponse)
@@ -90,7 +90,7 @@ def get_ticket(
     ticket = TicketService.get_ticket(db, current_tenant.id, ticket_id)
     if not ticket:
         raise ResourceNotFoundException("Ticket")
-    return _build_ticket_response(ticket)
+    return _build_ticket_response(ticket, db, include_history=True)
 
 
 @router.patch("/{ticket_id}", response_model=TicketResponse)
@@ -110,7 +110,7 @@ def update_ticket(
         actor_id=current_user.id,
         actor_name=current_user.full_name
     )
-    return _build_ticket_response(ticket)
+    return _build_ticket_response(ticket, db)
 
 
 @router.post("/{ticket_id}/reassign", response_model=TicketResponse)
@@ -133,7 +133,7 @@ def reassign_ticket(
         actor_id=current_user.id,
         actor_name=current_user.full_name
     )
-    return _build_ticket_response(ticket)
+    return _build_ticket_response(ticket, db)
 
 
 @router.post("/{ticket_id}/comments", response_model=TicketCommentResponse, status_code=status.HTTP_201_CREATED)
@@ -156,14 +156,14 @@ def add_ticket_note(
     return TicketCommentResponse.model_validate(comment)
 
 
-def _build_ticket_response(ticket) -> TicketResponse:
+def _build_ticket_response(ticket, db: Optional[Session] = None, include_history: bool = False) -> TicketResponse:
     now = datetime.now(timezone.utc)
     due_date = ticket.sla_due_date
     if due_date is not None:
         if due_date.tzinfo is None:
             due_date = due_date.replace(tzinfo=timezone.utc)
         is_breached = bool(
-            due_date < now and 
+            due_date < now and
             ticket.status not in ["Resolved", "Closed"]
         )
     else:
@@ -171,4 +171,40 @@ def _build_ticket_response(ticket) -> TicketResponse:
 
     resp = TicketResponse.model_validate(ticket)
     resp.is_sla_breached = is_breached
+    if getattr(ticket, "assigned_to", None):
+        resp.assigned_to_name = ticket.assigned_to.full_name
+    if getattr(ticket, "department", None):
+        resp.department_name = ticket.department.name
+
+    if include_history and db is not None:
+        from app.models.call import CallSession
+        from app.models.chat import ChatSession
+        history = []
+        calls = db.query(CallSession).filter(
+            CallSession.organisation_id == ticket.organisation_id,
+            CallSession.ticket_id == ticket.id,
+        ).all()
+        for c in calls:
+            history.append({
+                "type": "voice",
+                "id": c.id,
+                "reference": c.call_sid,
+                "summary": c.transcript_summary or c.full_transcript or "Voice call",
+                "outcome": c.outcome,
+                "created_at": c.created_at.isoformat() if c.created_at else None,
+            })
+        chats = db.query(ChatSession).filter(
+            ChatSession.organisation_id == ticket.organisation_id,
+            ChatSession.ticket_id == ticket.id,
+        ).all()
+        for ch in chats:
+            history.append({
+                "type": ch.channel or "web",
+                "id": ch.id,
+                "reference": ch.session_token,
+                "summary": f"{(ch.channel or 'web').title()} session ({ch.status})",
+                "outcome": ch.status,
+                "created_at": ch.created_at.isoformat() if ch.created_at else None,
+            })
+        resp.channel_history = history
     return resp

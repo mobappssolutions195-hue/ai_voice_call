@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI behaviour · Helix</title>
+  <script>
+    (function () {
+      var t = localStorage.getItem('helix_theme');
+      document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/helix-theme.css" />
+  <script src="/static/helix-shell.js"></script>
+  <script src="/auth.js"></script>
+</head>
+<body>
+  <main class="helix-page-content" style="max-width:1240px;">
+    <div class="helix-page-header">
+      <div>
+        <h1 class="display-title" style="margin:0;font-size:34px;line-height:38px;">AI behaviour</h1>
+        <p class="helix-page-sub">How the assistant speaks, when it escalates, and what it may never do</p>
+      </div>
+      <button type="button" class="helix-btn-primary" id="saveAiBtn">Save changes</button>
+    </div>
+
+    <div id="aiNotice" class="helix-card" style="display:none;margin-bottom:16px;"></div>
+
+    <div class="helix-two-col">
+      <section class="helix-card">
+        <div class="helix-form-group"><label class="helix-form-label">Greeting</label><textarea class="helix-textarea" id="aiGreeting" rows="3" style="width:100%;"></textarea></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="helix-form-group">
+            <label class="helix-form-label">Tone</label>
+            <select class="helix-select" id="aiTone" style="width:100%;">
+              <option value="Friendly">Friendly</option>
+              <option value="Professional">Professional</option>
+              <option value="Empathetic">Empathetic</option>
+              <option value="Concise">Concise</option>
+            </select>
+          </div>
+          <div class="helix-form-group"><label class="helix-form-label">Escalate after N failed answers</label><input class="helix-input" type="number" id="aiEscN" min="1" max="10" style="width:100%;" /></div>
+        </div>
+        <div class="helix-form-group" style="margin-bottom:0;"><label class="helix-form-label">What to say when there is no answer</label><textarea class="helix-textarea" id="aiFallback" rows="2" placeholder="Leave empty to use the built-in line in the caller's language." style="width:100%;"></textarea></div>
+      </section>
+
+      <section class="helix-card">
+        <div class="helix-form-group">
+          <label class="helix-form-label">Sensitive keywords (comma separated)</label>
+          <input class="helix-input" id="aiKeywords" style="width:100%;" />
+          <div style="font-size:11px;color:var(--muted-foreground);margin-top:4px;">A caller using any of these is transferred immediately.</div>
+        </div>
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--border);border-radius:10px;margin-bottom:14px;cursor:pointer;background:var(--card-elevated);">
+          <div>
+            <div style="font-size:13px;font-weight:600;">Use customer history</div>
+            <div style="font-size:11px;color:var(--muted-foreground);">Include the customer's name and recent turns when answering.</div>
+          </div>
+          <input type="checkbox" id="aiUseHistory" />
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="helix-form-group"><label class="helix-form-label">Recording retention (days)</label><input class="helix-input" type="number" id="aiRetention" min="1" style="width:100%;" /></div>
+          <div class="helix-form-group"><label class="helix-form-label">Daily outbound limit</label><input class="helix-input" type="number" id="aiOutLimit" min="1" style="width:100%;" /></div>
+          <div class="helix-form-group" style="margin-bottom:0;"><label class="helix-form-label">Calling hours from</label><input class="helix-input" id="aiHourStart" placeholder="08:00" style="width:100%;" /></div>
+          <div class="helix-form-group" style="margin-bottom:0;"><label class="helix-form-label">Calling hours to</label><input class="helix-input" id="aiHourEnd" placeholder="20:00" style="width:100%;" /></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="helix-two-col">
+      <section class="helix-card">
+        <h2 class="helix-section-title">Grounding rules</h2>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--muted-foreground);margin-bottom:14px;">
+          <div>Answers come only from this organisation's published knowledge.</div>
+          <div>No reliable match means an unanswered question and a human transfer.</div>
+          <div>Prices, policies and commitments are never invented.</div>
+          <div>Replies follow the caller's language: Hindi, English or Hinglish.</div>
+        </div>
+        <a href="/knowledge" style="color:var(--primary);font-size:13px;font-weight:500;text-decoration:none;">Manage the knowledge base &rarr;</a>
+      </section>
+
+      <section class="helix-card" style="border-color:rgba(245,158,11,0.35);">
+        <h2 class="helix-section-title" style="color:var(--status-warning);">Escalation triggers</h2>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--muted-foreground);">
+          <div>The customer asks for a human.</div>
+          <div>A sensitive keyword appears in the message.</div>
+          <div>The assistant fails to answer the configured number of times.</div>
+          <div>A complaint stays unresolved.</div>
+          <div>On transfer: caller details, ticket reference and a summary reach the agent.</div>
+        </div>
+      </section>
+    </div>
+
+    <section class="helix-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div>
+          <h2 class="helix-section-title" style="margin:0;">Engine self-test</h2>
+          <p class="helix-page-sub">Unit tests for retrieval and escalation, run against this organisation's settings</p>
+        </div>
+        <button type="button" class="helix-btn-ghost" id="runTestsBtn">&#9879; Run tests</button>
+      </div>
+      <div id="selfTestResults" style="margin-top:12px;"></div>
+    </section>
+  </main>
+
+  <script>
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    async function loadBehaviour() {
+      const res = await fetch('/api/v1/ai/behaviour');
+      if (!res.ok) return;
+      const d = await res.json();
+      document.getElementById('aiGreeting').value = d.greeting || '';
+      document.getElementById('aiTone').value = d.tone || 'Friendly';
+      document.getElementById('aiEscN').value = d.escalate_after_failures || 2;
+      document.getElementById('aiFallback').value = d.fallback_message || '';
+      document.getElementById('aiKeywords').value = (d.sensitive_keywords || []).join(', ');
+      document.getElementById('aiUseHistory').checked = d.use_customer_history !== false;
+      document.getElementById('aiRetention').value = d.recording_retention_days || 30;
+      document.getElementById('aiOutLimit').value = d.daily_outbound_limit || 200;
+      document.getElementById('aiHourStart').value = d.calling_hours_start || '08:00';
+      document.getElementById('aiHourEnd').value = d.calling_hours_end || '20:00';
+    }
+
+    document.getElementById('saveAiBtn').addEventListener('click', async () => {
+      const kws = document.getElementById('aiKeywords').value.split(',').map(x => x.trim()).filter(Boolean);
+      const res = await fetch('/api/v1/ai/behaviour', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          greeting: document.getElementById('aiGreeting').value.trim(),
+          tone: document.getElementById('aiTone').value,
+          escalate_after_failures: Number(document.getElementById('aiEscN').value) || 2,
+          fallback_message: document.getElementById('aiFallback').value.trim(),
+          sensitive_keywords: kws,
+          use_customer_history: document.getElementById('aiUseHistory').checked,
+          recording_retention_days: Number(document.getElementById('aiRetention').value) || 30,
+          daily_outbound_limit: Number(document.getElementById('aiOutLimit').value) || 200,
+          calling_hours_start: document.getElementById('aiHourStart').value.trim() || '08:00',
+          calling_hours_end: document.getElementById('aiHourEnd').value.trim() || '20:00',
+        }),
+      });
+      if (res.ok) {
+        const n = document.getElementById('aiNotice');
+        n.style.display = 'block';
+        n.innerHTML = '<strong>AI behaviour settings saved.</strong>';
+      }
+    });
+
+    document.getElementById('runTestsBtn').addEventListener('click', async () => {
+      const outEl = document.getElementById('selfTestResults');
+      outEl.innerHTML = '<div style="font-size:13px;color:var(--muted-foreground);">Running grounding &amp; guardrail self-tests…</div>';
+      const res = await fetch('/api/v1/ai/self-test', { method: 'POST' });
+      if (!res.ok) return;
+      const d = await res.json();
+      outEl.innerHTML = `<div style="margin-bottom:8px;font-size:13px;font-weight:600;">${d.passed}/${d.total} checks passed</div>` +
+        d.results.map(r => `
+          <div class="helix-list-item">
+            <div>
+              <strong>${esc(r.name)}</strong>
+              <div style="font-size:12px;color:var(--muted-foreground);">${esc(r.detail)}</div>
+            </div>
+            <span class="helix-badge ${r.passed ? 'success' : 'danger'}">${r.passed ? 'PASS' : 'FAIL'}</span>
+          </div>
+        `).join('');
+    });
+
+    loadBehaviour();
+  </script>
+</body>
+</html>
+

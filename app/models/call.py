@@ -41,6 +41,12 @@ class CallSession(Base, TimestampMixin, TenantMixin):
     direction: Mapped[str] = mapped_column(String(20), default=CallDirection.INBOUND.value)
     caller_number: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     customer_name: Mapped[str] = mapped_column(String(255), default="Caller", nullable=False)
+    customer_id: Mapped[Optional[str]] = mapped_column(
+        String(36),
+        ForeignKey("customers.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True
+    )
     callee_number: Mapped[str] = mapped_column(String(50), nullable=False)
     status: Mapped[str] = mapped_column(String(50), default=CallStatus.IN_PROGRESS.value, index=True)
     outcome: Mapped[Optional[str]] = mapped_column(String(50), nullable=True, index=True)  # ai_resolved, transferred, abandoned, voicemail

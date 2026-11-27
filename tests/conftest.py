@@ -1,10 +1,13 @@
 import pytest
 import os
+import tempfile
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-os.environ["DATABASE_URL"] = "sqlite:///./test_pytest.db"
+TEST_DB_PATH = os.path.join(tempfile.gettempdir(), f"helix_test_pytest_{os.getpid()}.db")
+TEST_DB_URL = f"sqlite:///{TEST_DB_PATH}"
+os.environ["DATABASE_URL"] = TEST_DB_URL
 os.environ["SECRET_KEY"] = "test_super_secret_key_with_more_than_32_bytes_long_2026_xyz!"
 
 from app.core.config import settings
@@ -22,7 +25,6 @@ from app.schemas.organisation import OrganisationCreate
 from app.schemas.department import DepartmentCreate
 from app.schemas.user import UserCreate
 
-TEST_DB_URL = "sqlite:///./test_pytest.db"
 engine = create_engine(TEST_DB_URL, connect_args={"check_same_thread": False})
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
